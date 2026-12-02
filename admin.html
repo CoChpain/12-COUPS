@@ -41,8 +41,9 @@
   .mgline{display:flex; gap:8px; align-items:center; margin-bottom:6px;}
   .mgline input{flex:1; padding:7px 10px;}
   .mgline label{display:flex; align-items:center; gap:4px; font-size:.75rem; color:var(--dim); flex:0 0 auto;}
-  #clockbig{font-size:3.6rem; font-weight:900; text-align:center; font-variant-numeric:tabular-nums; line-height:1; margin:4px 0 8px;}
-  #clockbig.run{color:var(--or);} #clockbig.low{color:var(--rouge); animation:beat .5s infinite;}
+  .duelclock{font-size:3.2rem; font-weight:900; text-align:center; font-variant-numeric:tabular-nums; line-height:1; margin:4px 0 8px;}
+  .duelclock.run{color:var(--or);} .duelclock.low{color:var(--rouge); animation:beat .5s infinite;}
+  .duelclock.idle{color:var(--dim);}
   @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
   .duelrow{display:flex; gap:8px; align-items:center; margin-bottom:10px;}
   .duelrow select{flex:1;}
@@ -119,7 +120,10 @@ function defaultState(){
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
     mgBank: [],
-    duelRed: 0, duelOpp: 1, duelDuration: 45, duelRemaining: 45, duelRunning: false, duelVisible: false,
+    duelRed: 0, duelOpp: 1,
+    duelRedDuration: 45, duelOppDuration: 45,
+    duelRedRemaining: 45, duelOppRemaining: 45,
+    duelActive: 'red', duelRunning: false, duelVisible: false,
   };
 }
 let state = defaultState();
@@ -152,7 +156,14 @@ function normalize(s){
     const a = mgA[i] || {};
     return {text: a.text || '', isFalse: !!a.isFalse, revealed: !!a.revealed, verdict: a.verdict || null};
   });
-  ['duelRed','duelOpp','duelDuration','duelRemaining'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
+  // Migration d'un ancien état : un seul chrono partagé pour les deux finalistes
+  if(s.duelRedDuration === undefined && s.duelDuration !== undefined) out.duelRedDuration = +s.duelDuration || 45;
+  if(s.duelOppDuration === undefined && s.duelDuration !== undefined) out.duelOppDuration = +s.duelDuration || 45;
+  if(s.duelRedRemaining === undefined && s.duelRemaining !== undefined) out.duelRedRemaining = +s.duelRemaining || 45;
+  if(s.duelOppRemaining === undefined && s.duelRemaining !== undefined) out.duelOppRemaining = +s.duelRemaining || 45;
+  ['duelRed','duelOpp'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
+  ['duelRedDuration','duelOppDuration','duelRedRemaining','duelOppRemaining'].forEach(k => { out[k] = Math.max(1, +out[k] || 45); });
+  if(out.duelActive !== 'red' && out.duelActive !== 'opp') out.duelActive = 'red';
   out.duelRed = Math.min(out.duelRed, Math.max(0, out.players.length - 1));
   out.duelOpp = Math.min(out.duelOpp, Math.max(0, out.players.length - 1));
   return out;
@@ -170,14 +181,16 @@ stateRef.once('value').then(snap=>{
 const push = ()=> stateRef.set(state).then(()=>{ if(!banner.classList.contains('warn')) banner.className='hidden'; })
   .catch(e=>{ showBanner(explainError(e), ''); });
 
-/* ==================== CHRONO DU DUEL ==================== */
-// N'écrit que le décompte chaque seconde, au lieu d'écraser tout l'état
+/* ==================== CHRONOS DU DUEL (un par finaliste) ==================== */
+// Seul le chrono du finaliste actif est décompté ; on n'écrit que les champs utiles
 setInterval(()=>{
   if(state.duelRunning){
-    state.duelRemaining = Math.max(0, (state.duelRemaining||0) - 1);
-    if(state.duelRemaining === 0) state.duelRunning = false;
-    stateRef.update({duelRemaining: state.duelRemaining, duelRunning: state.duelRunning})
-      .catch(e=>{ showBanner(explainError(e), ''); });
+    const key = state.duelActive === 'opp' ? 'duelOppRemaining' : 'duelRedRemaining';
+    state[key] = Math.max(0, (state[key]||0) - 1);
+    if(state[key] === 0) state.duelRunning = false;
+    const upd = {duelRunning: state.duelRunning};
+    upd[key] = state[key];
+    stateRef.update(upd).catch(e=>{ showBanner(explainError(e), ''); });
     renderDuel();
   }
 }, 1000);
@@ -315,12 +328,24 @@ function sendMgToScreen(i){
 
 /* ---- Duel ---- */
 function renderDuel(){
-  const r = Math.max(0, state.duelRemaining||0);
-  const el = document.getElementById('clockbig');
-  el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
-  el.className = state.duelRunning ? (r<=10?'low':'run') : '';
-  const dur = document.getElementById('inpDur');
-  if(document.activeElement !== dur) dur.value = state.duelDuration;
+  const mk = (key, elId) => {
+    const r = Math.max(0, state[key]||0);
+    const el = document.getElementById(elId);
+    el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
+    el.className = 'duelclock' + (state.duelRunning && state.duelActive===key ? (r<=10 ? ' low' : ' run') : '');
+  };
+  mk('duelRedRemaining','clockRed');
+  mk('duelOppRemaining','clockOpp');
+  document.getElementById('lblRed').textContent = (state.players[state.duelRed]||{}).name || 'Finaliste 1';
+  document.getElementById('lblOpp').textContent = (state.players[state.duelOpp]||{}).name || 'Finaliste 2';
+  const rDur = document.getElementById('inpDurRed'), oDur = document.getElementById('inpDurOpp');
+  if(document.activeElement !== rDur) rDur.value = state.duelRedDuration;
+  if(document.activeElement !== oDur) oDur.value = state.duelOppDuration;
+  document.getElementById('btnActiveRed').className = 'small' + (state.duelActive==='red' ? ' primary' : '');
+  document.getElementById('btnActiveOpp').className = 'small' + (state.duelActive==='opp' ? ' primary' : '');
+  document.getElementById('duelActiveNote').textContent = state.duelRunning
+    ? '⏱ Chrono en cours : ' + ((state.duelActive==='opp' ? (state.players[state.duelOpp]||{}).name : (state.players[state.duelRed]||{}).name) || 'Finaliste')
+    : 'Chronos en pause.';
 }
 
 /* ==================== ÉVÉNEMENTS ==================== */
@@ -343,6 +368,7 @@ document.getElementById('btnDelQ').onclick = ()=>{
 };
 
 document.getElementById('btnMgNew').onclick = ()=>{
+  if(state.mgBank.length >= 5) return alert('Maximum 5 mini-jeux dans la banque.');
   state.mgBank.push({title:'', answers: Array.from({length:10},()=>({text:'',isFalse:false}))});
   editingMg = state.mgBank.length-1; push(); renderMg();
   window.scrollTo({top:document.getElementById('mgCard').offsetTop, behavior:'smooth'});
@@ -360,23 +386,46 @@ document.getElementById('btnMgShow').onclick = ()=>{
 document.getElementById('btnMgHide').onclick = ()=>{ state.mgActive = false; push(); };
 
 document.getElementById('btnDuelStart').onclick = ()=>{
-  state.duelDuration = Math.max(5, +document.getElementById('inpDur').value || 45);
-  state.duelRemaining = state.duelDuration;
+  state.duelRedDuration = Math.max(5, +document.getElementById('inpDurRed').value || 45);
+  state.duelOppDuration = Math.max(5, +document.getElementById('inpDurOpp').value || 45);
+  state.duelRedRemaining = state.duelRedDuration;
+  state.duelOppRemaining = state.duelOppDuration;
   state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false;
   push();
 };
 document.getElementById('btnDuelPause').onclick = ()=>{ state.duelRunning = !state.duelRunning; push(); renderDuel(); };
-document.getElementById('btnDuelReset').onclick = ()=>{ state.duelRemaining = state.duelDuration; state.duelRunning = false; push(); renderDuel(); };
+document.getElementById('btnDuelReset').onclick = ()=>{
+  state.duelRedRemaining = state.duelRedDuration;
+  state.duelOppRemaining = state.duelOppDuration;
+  state.duelRunning = false; push(); renderDuel();
+};
 document.getElementById('btnDuelShow').onclick = ()=>{
   state.duelVisible = !state.duelVisible;
   if(state.duelVisible){ state.mgActive = false; state.showQ = false; }
   push();
 };
+// Choisit (ou change) le finaliste dont le chrono tourne : après une bonne réponse, passe à l'autre
+document.getElementById('btnActiveRed').onclick = ()=>{ state.duelActive = 'red'; state.duelRunning = true; push(); renderDuel(); };
+document.getElementById('btnActiveOpp').onclick = ()=>{ state.duelActive = 'opp'; state.duelRunning = true; push(); renderDuel(); };
+document.getElementById('btnDuelPass').onclick = ()=>{
+  state.duelActive = state.duelActive === 'red' ? 'opp' : 'red';
+  push(); renderDuel();
+};
 document.getElementById('btnDuelSwap').onclick = ()=>{
-  const t = state.duelRed; state.duelRed = state.duelOpp; state.duelOpp = t; push(); renderPlayers();
+  const t = state.duelRed; state.duelRed = state.duelOpp; state.duelOpp = t;
+  // Les temps restent attachés à leur propriétaire : on échange aussi les chronos
+  const rk = state.duelRedRemaining; state.duelRedRemaining = state.duelOppRemaining; state.duelOppRemaining = rk;
+  const rd = state.duelRedDuration; state.duelRedDuration = state.duelOppDuration; state.duelOppDuration = rd;
+  push(); renderPlayers();
 };
 document.querySelectorAll('button[data-dur]').forEach(b=>{
-  b.onclick = ()=>{ state.duelDuration = +b.dataset.dur; state.duelRemaining = +b.dataset.dur; state.duelRunning = false; push(); renderDuel(); };
+  b.onclick = ()=>{
+    // Applique la durée au finaliste actif uniquement
+    const key = state.duelActive === 'opp' ? 'Opp' : 'Red';
+    state['duel'+key+'Duration'] = +b.dataset.dur;
+    state['duel'+key+'Remaining'] = +b.dataset.dur;
+    push(); renderDuel();
+  };
 });
 document.getElementById('selRed').onchange = (e)=>{ state.duelRed = +e.target.value; push(); };
 document.getElementById('selOpp').onchange = (e)=>{ state.duelOpp = +e.target.value; push(); };
@@ -432,33 +481,52 @@ render();
     <div class="row" style="margin-top:10px" id="mgReveal"></div>
     <h2 style="margin-top:16px">📚 Banque de mini-jeux</h2>
     <div class="list" id="mgBank"></div>
-    <div class="note">Coche « fausse » devant LA mauvaise réponse. Une fois envoyé sur l'écran, utilise la rangée de boutons 1-10 pour révéler les réponses (✓ correct, ✗ la fausse) une par une.</div>
+    <div class="note">Banque limitée à 5 mini-jeux de 10 réponses. Coche « fausse » devant LA mauvaise réponse. Sur l'écran, les 10 propositions sont toujours affichées ; les boutons 1-10 servent uniquement à colorer la réponse donnée (✓ vert = correcte, ✗ rouge barrée = la fausse).</div>
   </div>
 
   <div class="card">
-    <h2>⚔️ Duel final — chrono</h2>
-    <div id="clockbig">0:45</div>
+    <h2>⚔️ Duel final — un chrono par finaliste</h2>
     <div class="duelrow">
       <select id="selRed"></select>
       <span style="color:var(--dim)">défie</span>
       <select id="selOpp"></select>
     </div>
-    <div class="row">
-      <button class="small" data-dur="15">15 s</button>
-      <button class="small" data-dur="30">30 s</button>
-      <button class="small" data-dur="45">45 s</button>
-      <button class="small" data-dur="60">60 s</button>
-      <button class="small" id="btnDuelSwap">🔄 Inverser</button>
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:140px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
+        <div id="lblRed" style="text-align:center; font-weight:700; font-size:.85rem; color:var(--rouge); margin-bottom:4px;">Finaliste 1</div>
+        <div id="clockRed" class="duelclock idle">0:45</div>
+        <button class="small" id="btnActiveRed" style="width:100%; margin-top:6px;">⏱ Chrono à lui</button>
+        <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
+          <input id="inpDurRed" type="number" value="45" min="5" max="300" />
+        </label>
+      </div>
+      <div style="flex:1; min-width:140px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
+        <div id="lblOpp" style="text-align:center; font-weight:700; font-size:.85rem; color:var(--or); margin-bottom:4px;">Finaliste 2</div>
+        <div id="clockOpp" class="duelclock idle">0:45</div>
+        <button class="small" id="btnActiveOpp" style="width:100%; margin-top:6px;">⏱ Chrono à lui</button>
+        <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
+          <input id="inpDurOpp" type="number" value="45" min="5" max="300" />
+        </label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="small" data-dur="15">15 s (actif)</button>
+      <button class="small" data-dur="30">30 s (actif)</button>
+      <button class="small" data-dur="45">45 s (actif)</button>
+      <button class="small" data-dur="60">60 s (actif)</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="small" id="btnDuelPass">✅ Bonne réponse → passer à l'autre</button>
+      <button class="small" id="btnDuelSwap">🔄 Inverser les finalistes</button>
       <button class="small danger" id="btnDuelShow">📺 Écran</button>
     </div>
-    <label class="row" style="margin-top:10px;color:var(--dim);font-size:.85rem">
-      Durée libre (s) <input id="inpDur" type="number" value="45" min="5" max="300" style="max-width:120px" />
-    </label>
     <div class="timerbtns">
-      <button class="primary" id="btnDuelStart">▶︎ Lancer</button>
+      <button class="primary" id="btnDuelStart">▶︎ Lancer (reset des 2 chronos)</button>
       <button id="btnDuelPause">⏸ Pause</button>
       <button id="btnDuelReset">⟲ Reset</button>
     </div>
+    <div class="note" id="duelActiveNote">Chronos en pause.</div>
+    <div class="note">Le chrono ne tourne que pour le finaliste actif. Dès qu'il donne une bonne réponse, clique « ✅ Bonne réponse → passer à l'autre » (ou « ⏱ Chrono à lui » sous l'autre finaliste) : son chrono se met alors à décompter.</div>
   </div>
 
   <div class="card">
@@ -480,4 +548,3 @@ render();
 
 </body>
 </html>
-
