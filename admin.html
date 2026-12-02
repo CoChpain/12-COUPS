@@ -25,8 +25,6 @@
   .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
   .row > *{flex:1 1 auto;}
   .note{color:var(--dim); font-size:.78rem; margin-top:8px;}
-
-  /* joueurs */
   .prow{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
   .prow input{flex:2 1 120px;}
   .prow .stbtns{display:flex; gap:5px; flex:0 0 auto;}
@@ -34,21 +32,15 @@
   .stbtns .b-err.on{background:var(--orange); color:#221400;}
   .stbtns .b-err.on2{background:var(--rouge);}
   .stbtns .b-ok{color:var(--vert);}
-
-  /* listes */
   .list{max-height:200px; overflow-y:auto; margin-top:10px;}
   .item{display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:.9rem;}
   .item.cur{background:var(--panel2); border-radius:8px;}
   .item .num{color:var(--dim); width:24px; flex:0 0 auto;}
   .item span{flex:1;}
   .item button{flex:0 0 auto;}
-
-  /* mini-jeu */
   .mgline{display:flex; gap:8px; align-items:center; margin-bottom:6px;}
   .mgline input{flex:1; padding:7px 10px;}
   .mgline label{display:flex; align-items:center; gap:4px; font-size:.75rem; color:var(--dim); flex:0 0 auto;}
-
-  /* duel */
   #clockbig{font-size:3.6rem; font-weight:900; text-align:center; font-variant-numeric:tabular-nums; line-height:1; margin:4px 0 8px;}
   #clockbig.run{color:var(--or);} #clockbig.low{color:var(--rouge); animation:beat .5s infinite;}
   @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
@@ -56,10 +48,11 @@
   .duelrow select{flex:1;}
   .timerbtns{display:flex; gap:8px; margin-top:10px;}
   .timerbtns button{flex:1;}
-
   #banner{background:var(--rouge); color:#fff; padding:10px; text-align:center; font-size:.85rem;}
   #banner.ok{background:#14532d;}
+  #banner.warn{background:var(--orange); color:#221400;}
   .hidden{display:none !important;}
+  pre.rules{background:#05070f; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:.75rem; overflow-x:auto; text-align:left; white-space:pre; color:#c7d2fe;}
 </style>
 </head>
 <body>
@@ -80,8 +73,35 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const stateRef = db.ref('game/state');
+const banner = document.getElementById('banner');
 
-/* ==================== ÉTAT (cette page admin = source de vérité) ==================== */
+/* ==================== BANNIÈRE / DIAGNOSTIC ==================== */
+function showBanner(msg, cls){ banner.textContent = msg; banner.className = cls || ''; }
+function explainError(e){
+  const code = (e && e.code) || '';
+  if(code === 'permission_denied'){
+    return "Accès refusé par les règles Firebase (permission_denied). Dans la console Firebase → Realtime Database → Règles, autorise la lecture/écriture du nœud « game » (voir encadré en bas de page).";
+  }
+  if(/network|unavailable|offline/i.test(code + ' ' + ((e && e.message) || ''))){
+    return "Réseau injoignable : vérifie ta connexion internet, puis recharge la page.";
+  }
+  return 'Erreur Firebase [' + (code || 'inconnu') + '] : ' + ((e && e.message) || e);
+}
+
+// État de la connexion Firebase en temps réel
+db.ref('.info/connected').on('value', snap => {
+  if(snap.val() === false){
+    if(!banner.classList.contains('hidden')) showBanner('⚠️ Hors ligne : reconnexion à Firebase en cours…', 'warn');
+  } else if(banner.classList.contains('warn')){
+    showBanner('Reconnecté ✅', 'ok');
+    setTimeout(()=>{ if(banner.className==='ok') banner.className='hidden'; }, 2000);
+  }
+});
+
+/* ==================== ÉTAT ==================== */
+function defaultMgAnswers(){
+  return Array.from({length:10},()=>({text:'',isFalse:false,revealed:false,verdict:null}));
+}
 function defaultState(){
   return {
     players: [
@@ -97,48 +117,76 @@ function defaultState(){
     ],
     qIndex: 0, showQ: true, showA: false,
     mgActive: false, mgTitle: '',
-    mgAnswers: Array.from({length:10},()=>({text:'',isFalse:false,revealed:false,verdict:null})),
-    mgBank: [],   // mini-jeux sauvegardés : {title, answers:[{text,isFalse}]}
+    mgAnswers: defaultMgAnswers(),
+    mgBank: [],
     duelRed: 0, duelOpp: 1, duelDuration: 45, duelRemaining: 45, duelRunning: false, duelVisible: false,
   };
 }
 let state = defaultState();
-let editingMg = 0;   // index du mini-jeu en cours d'édition dans la banque
+let editingMg = 0;
 
-const banner = document.getElementById('banner');
+// Normalise un état Firebase (listes parfois stockées en objets, champs manquants)
+function normalize(s){
+  const d = defaultState();
+  const out = Object.assign({}, d, s);
+  const toArr = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : null);
+  let players = toArr(s.players);
+  out.players = (players && players.length ? players : d.players).map(p => ({
+    name: (p && p.name) || 'Joueur', color: (p && p.color) || 'vert'
+  }));
+  let questions = toArr(s.questions);
+  out.questions = (questions && questions.length ? questions : d.questions).map(q => ({
+    q: (q && q.q) || '', a: (q && q.a) || ''
+  }));
+  out.qIndex = Math.min(Math.max(0, +out.qIndex || 0), Math.max(0, out.questions.length - 1));
+  out.mgBank = (toArr(s.mgBank) || []).map(m => ({
+    title: (m && m.title) || '',
+    answers: Array.from({length:10},(_,i)=>{
+      const list = toArr(m && m.answers) || [];
+      const a = list[i] || {};
+      return {text: a.text || '', isFalse: !!a.isFalse};
+    })
+  }));
+  let mgA = toArr(s.mgAnswers) || [];
+  out.mgAnswers = Array.from({length:10},(_,i)=>{
+    const a = mgA[i] || {};
+    return {text: a.text || '', isFalse: !!a.isFalse, revealed: !!a.revealed, verdict: a.verdict || null};
+  });
+  ['duelRed','duelOpp','duelDuration','duelRemaining'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
+  out.duelRed = Math.min(out.duelRed, Math.max(0, out.players.length - 1));
+  out.duelOpp = Math.min(out.duelOpp, Math.max(0, out.players.length - 1));
+  return out;
+}
+
+showBanner('Connexion à Firebase…', 'ok');
 stateRef.once('value').then(snap=>{
   const s = snap.val();
-  if(s) {
-    state = Object.assign(defaultState(), s);
-    // Garantit la présence des listes attendues, même avec un ancien état Firebase.
-    state.players = Array.isArray(state.players) ? state.players : defaultState().players;
-    state.questions = Array.isArray(state.questions) && state.questions.length ? state.questions : defaultState().questions;
-    state.mgBank = Array.isArray(state.mgBank) ? state.mgBank : [];
-    state.mgAnswers = Array.isArray(state.mgAnswers) ? state.mgAnswers : defaultState().mgAnswers;
-  }
+  if(s) state = normalize(s);
   render();
-  push();
+  if(!s) push();   // n'écrit qu'au tout premier lancement (état vide)
 }).catch(e=>{
-  banner.textContent = 'Connexion Firebase impossible : ' + e.message;
-  banner.className = '';
+  showBanner('Connexion Firebase impossible. ' + explainError(e), '');
 });
-const push = ()=> stateRef.set(state).then(()=>{ banner.className='hidden'; })
-  .catch(e=>{ banner.textContent = 'Erreur Firebase : ' + e.message; });
+const push = ()=> stateRef.set(state).then(()=>{ if(!banner.classList.contains('warn')) banner.className='hidden'; })
+  .catch(e=>{ showBanner(explainError(e), ''); });
 
 /* ==================== CHRONO DU DUEL ==================== */
+// N'écrit que le décompte chaque seconde, au lieu d'écraser tout l'état
 setInterval(()=>{
   if(state.duelRunning){
     state.duelRemaining = Math.max(0, (state.duelRemaining||0) - 1);
     if(state.duelRemaining === 0) state.duelRunning = false;
-    push(); renderDuel();
+    stateRef.update({duelRemaining: state.duelRemaining, duelRunning: state.duelRunning})
+      .catch(e=>{ showBanner(explainError(e), ''); });
+    renderDuel();
   }
 }, 1000);
 
 /* ==================== RENDU ==================== */
-function esc(s){ return String(s||'').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 function render(){ renderPlayers(); renderQuestions(); renderMg(); renderDuel(); }
 
-/* ---- Joueurs : couleurs automatiques ---- */
+/* ---- Joueurs ---- */
 function renderPlayers(){
   const ap = document.getElementById('adminPlayers');
   ap.innerHTML = '';
@@ -146,7 +194,6 @@ function renderPlayers(){
     const row = document.createElement('div');
     row.className = 'prow';
     const nb = p.color==='vert' ? 0 : p.color==='orange' ? 1 : 2;
-    const lbl = nb===0 ? 'Aucune erreur' : nb===1 ? '1 erreur' : '2 erreurs';
     row.innerHTML = `
       <input value="${esc(p.name)}" data-pn="${i}" />
       <div class="stbtns">
@@ -156,17 +203,19 @@ function renderPlayers(){
     ap.appendChild(row);
     row.querySelector('input').oninput = (e)=>{ state.players[i].name = e.target.value; push(); };
     row.querySelector('.b-err').onclick = ()=>{
-      const c = state.players[i].color;
-      state.players[i].color = c==='vert' ? 'orange' : 'rouge';   // vert→orange→rouge
-      push(); renderPlayers(); renderDuel();
+      state.players[i].color = state.players[i].color==='vert' ? 'orange' : 'rouge';
+      push(); renderPlayers();
     };
     row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); renderPlayers(); };
   });
   const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
-  const vr = sr.value, vo = so.value;
   sr.innerHTML=''; so.innerHTML='';
-  state.players.forEach((p,i)=>{ sr.add(new Option(p.name + (p.color==='rouge'?' 🔴':''), i)); so.add(new Option(p.name, i)); });
-  sr.value = (vr!=='') ? vr : state.duelRed; so.value = (vo!=='') ? vo : state.duelOpp;
+  state.players.forEach((p,i)=>{
+    sr.add(new Option(p.name + (p.color==='rouge'?' 🔴':''), String(i)));
+    so.add(new Option(p.name, String(i)));
+  });
+  sr.value = String(state.duelRed);
+  so.value = String(state.duelOpp);
 }
 
 /* ---- Questions ---- */
@@ -185,7 +234,7 @@ function renderQuestions(){
   if(cur && document.activeElement!==iq && document.activeElement!==ia){ iq.value = cur.q; ia.value = cur.a; }
 }
 
-/* ---- Mini-jeux (banque + écran) ---- */
+/* ---- Mini-jeux ---- */
 function renderMg(){
   const bank = document.getElementById('mgBank');
   bank.innerHTML = '';
@@ -196,26 +245,25 @@ function renderMg(){
     const d = document.createElement('div');
     d.className = 'item' + (i===editingMg ? ' cur' : '');
     const nb = (m.answers||[]).filter(a=>a.text).length;
-    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(m.title)} <small style="color:var(--dim)">(${nb}/10 réponses)</small></span>
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(m.title || 'Mini-jeu ' + (i+1))} <small style="color:var(--dim)">(${nb}/10 réponses)</small></span>
       <button class="small primary" data-mgsend="${i}">📺 Écran</button>
       <button class="small" data-mgedit="${i}">✏️</button>
       <button class="small danger" data-mgdel="${i}">🗑</button>`;
     bank.appendChild(d);
   });
   bank.querySelectorAll('button[data-mgsend]').forEach(b=> b.onclick = ()=>{ sendMgToScreen(+b.dataset.mgsend); });
-  bank.querySelectorAll('button[data-mgedit]').forEach(b=> b.onclick = ()=>{ editingMg = +b.dataset.mgedit; renderMg(); fillMgForm(); });
+  bank.querySelectorAll('button[data-mgedit]').forEach(b=> b.onclick = ()=>{ editingMg = +b.dataset.mgedit; renderMg(); });
   bank.querySelectorAll('button[data-mgdel]').forEach(b=> b.onclick = ()=>{
     if(confirm('Supprimer ce mini-jeu de la banque ?')){ state.mgBank.splice(+b.dataset.mgdel,1); if(editingMg>=state.mgBank.length) editingMg=0; push(); renderMg(); }
   });
 
-  // révélation sur l'écran
   const rv = document.getElementById('mgReveal');
   rv.innerHTML = '';
   state.mgAnswers.forEach((a,i)=>{
     const b = document.createElement('button');
     b.className = 'small';
     b.style.flex = '0 0 auto';
-    b.textContent = a.revealed ? (a.verdict==='ko' ? '✗' : '✓') : (i+1);
+    b.textContent = a.revealed ? (a.verdict==='ko' ? '✗' : '✓') : String(i+1);
     b.title = 'Révéler la réponse ' + (i+1);
     b.onclick = ()=>{ a.revealed = true; a.verdict = a.isFalse ? 'ko' : 'ok'; push(); renderMg(); };
     rv.appendChild(b);
@@ -229,32 +277,37 @@ function renderMg(){
   fillMgForm();
 }
 function fillMgForm(){
-  const m = state.mgBank[editingMg] || {title:'', answers: Array.from({length:10},()=>({text:'',isFalse:false}))};
+  if(!state.mgBank[editingMg]){
+    state.mgBank[editingMg] = {title:'', answers: Array.from({length:10},()=>({text:'',isFalse:false}))};
+  }
+  const m = state.mgBank[editingMg];
   const t = document.getElementById('inpMgTitle');
   if(document.activeElement !== t) t.value = m.title;
   const me = document.getElementById('mgEditor');
-  if(me.childElementCount !== 10){
-    me.innerHTML = '';
-    for(let i=0;i<10;i++){
-      const line = document.createElement('div');
-      line.className = 'mgline';
-      line.innerHTML = `<input data-mgt="${i}" placeholder="Réponse ${i+1}" />
-        <label><input type="radio" name="mgfalse" data-mgf="${i}" /> fausse</label>`;
-      me.appendChild(line);
-    }
+  me.innerHTML = '';
+  for(let i=0;i<10;i++){
+    const line = document.createElement('div');
+    line.className = 'mgline';
+    line.innerHTML = `<input data-mgt="${i}" placeholder="Réponse ${i+1}" />
+      <label><input type="radio" name="mgfalse" data-mgf="${i}" /> fausse</label>`;
+    me.appendChild(line);
   }
   me.querySelectorAll('input[data-mgt]').forEach(inp=>{
     inp.value = m.answers[+inp.dataset.mgt].text;
-    inp.oninput = ()=>{ m.answers[+inp.dataset.mgt].text = inp.value; if(!m.title) m.title = t.value || 'Mini-jeu'; state.mgBank[editingMg] = m; push(); };
+    inp.oninput = ()=>{
+      m.answers[+inp.dataset.mgt].text = inp.value;
+      if(!m.title) m.title = t.value || 'Mini-jeu';
+      push();
+    };
   });
   me.querySelectorAll('input[data-mgf]').forEach(r=>{
     r.checked = m.answers[+r.dataset.mgf].isFalse;
-    r.onchange = ()=>{ m.answers.forEach(a=>a.isFalse=false); m.answers[+r.dataset.mgf].isFalse = true; state.mgBank[editingMg] = m; push(); };
+    r.onchange = ()=>{ m.answers.forEach(a=>a.isFalse=false); m.answers[+r.dataset.mgf].isFalse = true; push(); };
   });
 }
 function sendMgToScreen(i){
   const m = state.mgBank[i]; if(!m) return;
-  state.mgTitle = m.title;
+  state.mgTitle = m.title || 'Mini-jeu ' + (i+1);
   state.mgAnswers = m.answers.map(a=>({text:a.text, isFalse:a.isFalse, revealed:false, verdict:null}));
   state.mgActive = true; state.duelVisible = false; state.showQ = false;
   push();
@@ -271,7 +324,6 @@ function renderDuel(){
 }
 
 /* ==================== ÉVÉNEMENTS ==================== */
-// Questions
 document.getElementById('btnAddQ').onclick = ()=>{
   const q = document.getElementById('inpQ').value.trim(), a = document.getElementById('inpA').value.trim();
   if(!q) return alert('Écris une question.');
@@ -281,8 +333,8 @@ document.getElementById('btnUpdateQ').onclick = ()=>{
   const cur = state.questions[state.qIndex]; if(!cur) return;
   cur.q = document.getElementById('inpQ').value; cur.a = document.getElementById('inpA').value; push(); renderQuestions();
 };
-document.getElementById('btnPrevQ').onclick = ()=>{ if(state.qIndex>0){ state.qIndex--; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); renderQuestions(); } };
-document.getElementById('btnNextQ').onclick = ()=>{ if(state.qIndex < state.questions.length-1){ state.qIndex++; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); renderQuestions(); } };
+document.getElementById('btnPrevQ').onclick = ()=>{ if(state.qIndex>0){ state.qIndex--; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); render(); } };
+document.getElementById('btnNextQ').onclick = ()=>{ if(state.qIndex < state.questions.length-1){ state.qIndex++; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); render(); } };
 document.getElementById('btnShowQ').onclick = ()=>{ state.mgActive=false; state.duelVisible=false; state.showQ=true; push(); };
 document.getElementById('btnShowA').onclick = ()=>{ state.showA = !state.showA; push(); };
 document.getElementById('btnDelQ').onclick = ()=>{
@@ -290,7 +342,6 @@ document.getElementById('btnDelQ').onclick = ()=>{
   state.questions.splice(state.qIndex,1); state.qIndex = Math.max(0,state.qIndex-1); push(); renderQuestions();
 };
 
-// Mini-jeux
 document.getElementById('btnMgNew').onclick = ()=>{
   state.mgBank.push({title:'', answers: Array.from({length:10},()=>({text:'',isFalse:false}))});
   editingMg = state.mgBank.length-1; push(); renderMg();
@@ -304,12 +355,10 @@ document.getElementById('btnMgSave').onclick = ()=>{
 document.getElementById('btnMgShow').onclick = ()=>{
   const m = state.mgBank[editingMg]; if(!m) return;
   m.title = document.getElementById('inpMgTitle').value || 'Mini-jeu ' + (editingMg+1);
-  state.mgBank[editingMg] = m;
   sendMgToScreen(editingMg);
 };
 document.getElementById('btnMgHide').onclick = ()=>{ state.mgActive = false; push(); };
 
-// Duel
 document.getElementById('btnDuelStart').onclick = ()=>{
   state.duelDuration = Math.max(5, +document.getElementById('inpDur').value || 45);
   state.duelRemaining = state.duelDuration;
@@ -332,13 +381,11 @@ document.querySelectorAll('button[data-dur]').forEach(b=>{
 document.getElementById('selRed').onchange = (e)=>{ state.duelRed = +e.target.value; push(); };
 document.getElementById('selOpp').onchange = (e)=>{ state.duelOpp = +e.target.value; push(); };
 
-// Général
 document.getElementById('btnResetAll').onclick = ()=>{
   if(confirm('Remettre toute la partie à zéro ?')){ state = defaultState(); push(); render(); }
 };
 
 render();
-
 });
 </script>
 
@@ -419,6 +466,15 @@ render();
     <div class="row">
       <button class="danger" id="btnResetAll">♻️ Nouvelle partie</button>
     </div>
+    <div class="note">En cas d'erreur « permission_denied », colle ces règles dans Firebase Console → Realtime Database → Règles :</div>
+    <pre class="rules">{
+  "rules": {
+    "game": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}</pre>
   </div>
 </main>
 
