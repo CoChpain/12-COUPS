@@ -47,6 +47,7 @@
   .hidden{display:none!important}
   #banner{background:var(--rouge);color:#fff;padding:10px;text-align:center;font-size:.9rem}
   #banner.ok{background:#14532d}
+  #banner.warn{background:var(--orange);color:#221400}
   @media(max-width:700px){#players{grid-template-columns:repeat(2,minmax(0,1fr))}#mggrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -92,17 +93,34 @@ const firebaseConfig = {
   appId: "1:31681074565:web:f7c9e42c356aaabee1a0ec"
 };
 
+const banner = document.getElementById('banner');
+function showBanner(msg, cls){ banner.textContent = msg; banner.className = cls || ''; }
+function explainError(e){
+  const code = (e && e.code) || '';
+  if(code === 'permission_denied'){
+    return "Accès refusé par les règles Firebase (permission_denied) : dans la console Firebase → Realtime Database → Règles, autorise la lecture du nœud « game ».";
+  }
+  return 'Erreur Firebase [' + (code || 'inconnu') + '] : ' + ((e && e.message) || e);
+}
+
 const ST_LABEL = {vert:'En jeu', orange:'1 erreur', rouge:'En danger'};
 function esc(s){
   return String(s ?? '').replace(/[&<>"]/g, m => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
   }[m]));
 }
+// Firebase stocke parfois les tableaux en objets {0:…,1:…} : on convertit
+function toArray(v){
+  if(Array.isArray(v)) return v;
+  if(v && typeof v === 'object') return Object.values(v);
+  return [];
+}
 
 function render(s){
+  const players = toArray(s.players);
   const pc = document.getElementById('players');
   pc.innerHTML = '';
-  (Array.isArray(s.players) ? s.players : []).forEach(p => {
+  players.forEach(p => {
     const d = document.createElement('div');
     const color = ['vert','orange','rouge'].includes(p.color) ? p.color : 'vert';
     d.className = 'pcard ' + color;
@@ -110,7 +128,7 @@ function render(s){
     pc.appendChild(d);
   });
 
-  const questions = Array.isArray(s.questions) ? s.questions : [];
+  const questions = toArray(s.questions);
   const q = questions[s.qIndex || 0] || {q:'',a:''};
   const showQ = !s.mgActive && !s.duelVisible && !!s.showQ;
   document.getElementById('qzone').classList.toggle('hidden', !showQ);
@@ -123,7 +141,7 @@ function render(s){
   document.getElementById('pjMgTitle').textContent = s.mgTitle || '10 réponses… une seule est fausse !';
   const grid = document.getElementById('mggrid');
   grid.innerHTML = '';
-  (Array.isArray(s.mgAnswers) ? s.mgAnswers : []).forEach(a => {
+  toArray(s.mgAnswers).forEach(a => {
     const d = document.createElement('div');
     d.className = 'mgcell';
     if(!a.revealed) d.classList.add('hidden');
@@ -136,10 +154,9 @@ function render(s){
 
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
-    const players = Array.isArray(s.players) ? s.players : [];
-    const red = players[s.duelRed || 0], opp = players[s.duelOpp || 1];
+    const red = players[s.duelRed || 0] || {}, opp = players[s.duelOpp || 1] || {};
     document.getElementById('pjDuelVs').innerHTML =
-      `<span class="r">⚔️ ${esc(red?.name || 'Joueur 1')}</span><span class="c">vs</span><span class="r">${esc(opp?.name || 'Joueur 2')}</span>`;
+      `<span class="r">⚔️ ${esc(red.name || 'Joueur 1')}</span><span class="c">vs</span><span class="r">${esc(opp.name || 'Joueur 2')}</span>`;
     const r = Math.max(0, Number(s.duelRemaining) || 0);
     const el = document.getElementById('duelclock');
     el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
@@ -151,25 +168,30 @@ function render(s){
 try {
   if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
+
+  // Indicateur de connexion temps réel
+  db.ref('.info/connected').on('value', snap => {
+    if(snap.val() === false){
+      if(!banner.classList.contains('hidden')) showBanner('⚠️ Hors ligne : reconnexion…', 'warn');
+    } else if(banner.classList.contains('warn')){
+      showBanner('Reconnecté ✅', 'ok');
+      setTimeout(()=>{ if(banner.className==='ok') banner.className='hidden'; }, 2000);
+    }
+  });
+
   db.ref('game/state').on('value', snap => {
     const state = snap.val();
     if(!state){
-      const banner = document.getElementById('banner');
-      banner.textContent = "En attente de l'administrateur…";
-      banner.className = 'ok';
+      showBanner("En attente de l'administrateur… (ouvre la page Admin pour démarrer la partie)", 'ok');
       return;
     }
-    document.getElementById('banner').className = 'hidden';
+    banner.className = 'hidden';
     render(state);
   }, error => {
-    const banner = document.getElementById('banner');
-    banner.textContent = 'Erreur Firebase : ' + error.message;
-    banner.className = '';
+    showBanner(explainError(error), '');
   });
 } catch(error) {
-  const banner = document.getElementById('banner');
-  banner.textContent = 'Initialisation Firebase impossible : ' + error.message;
-  banner.className = '';
+  showBanner('Initialisation Firebase impossible : ' + ((error && error.message) || error), '');
 }
 </script>
 </body>
