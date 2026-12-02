@@ -59,6 +59,7 @@
 
   #banner{background:var(--rouge); color:#fff; padding:10px; text-align:center; font-size:.85rem;}
   #banner.ok{background:#14532d;}
+  .hidden{display:none !important;}
 </style>
 </head>
 <body>
@@ -66,10 +67,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script>
+document.addEventListener("DOMContentLoaded", () => {
 const firebaseConfig = {
   apiKey: "AIzaSyDPtV-_bMxcH0nMYz6tqDWIaZsEc3YcQ4U",
   authDomain: "coups-f6c56.firebaseapp.com",
-  databaseURL: "https://coups-f6c56-default-rtdb.firebaseio.com",
+  databaseURL: "https://coups-f6c56-default-rtdb.europe-west1.firebasedatabase.app",
   projectId: "coups-f6c56",
   storageBucket: "coups-f6c56.firebasestorage.app",
   messagingSenderId: "31681074565",
@@ -106,9 +108,19 @@ let editingMg = 0;   // index du mini-jeu en cours d'édition dans la banque
 const banner = document.getElementById('banner');
 stateRef.once('value').then(snap=>{
   const s = snap.val();
-  if(s) state = Object.assign(defaultState(), s);
-  push();
+  if(s) {
+    state = Object.assign(defaultState(), s);
+    // Garantit la présence des listes attendues, même avec un ancien état Firebase.
+    state.players = Array.isArray(state.players) ? state.players : defaultState().players;
+    state.questions = Array.isArray(state.questions) && state.questions.length ? state.questions : defaultState().questions;
+    state.mgBank = Array.isArray(state.mgBank) ? state.mgBank : [];
+    state.mgAnswers = Array.isArray(state.mgAnswers) ? state.mgAnswers : defaultState().mgAnswers;
+  }
   render();
+  push();
+}).catch(e=>{
+  banner.textContent = 'Connexion Firebase impossible : ' + e.message;
+  banner.className = '';
 });
 const push = ()=> stateRef.set(state).then(()=>{ banner.className='hidden'; })
   .catch(e=>{ banner.textContent = 'Erreur Firebase : ' + e.message; });
@@ -326,6 +338,8 @@ document.getElementById('btnResetAll').onclick = ()=>{
 };
 
 render();
+
+});
 </script>
 
 <div id="banner" class="ok">Connexion à Firebase…</div>
