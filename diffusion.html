@@ -10,82 +10,50 @@
     --txt:#f2f4ff; --dim:#9aa3d0;
     --vert:#22c55e; --orange:#f59e0b; --rouge:#ef4444; --or:#fbbf24;
   }
-  *{box-sizing:border-box; margin:0; padding:0;}
-  body{background:var(--bg); color:var(--txt); font-family:system-ui,'Segoe UI',Roboto,sans-serif; min-height:100vh;}
-  h1{font-weight:800; font-size:2.2rem; text-align:center; color:var(--or); letter-spacing:3px; text-transform:uppercase; margin:14px 0 6px;}
-  .zone-label{color:var(--dim); text-transform:uppercase; letter-spacing:3px; font-size:.85rem; text-align:center; margin-top:30px;}
-  main{padding:16px; max-width:1200px; margin:0 auto;}
-
-  #players{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:12px;}
-  .pcard{background:var(--panel); border:3px solid var(--line); border-radius:18px; padding:20px 12px; text-align:center; transition:.3s;}
-  .pcard .pname{font-size:1.5rem; font-weight:800; word-break:break-word;}
-  .pcard .pstatus{margin-top:8px; font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:1px;}
-  .pcard.vert{border-color:var(--vert); box-shadow:0 0 28px rgba(34,197,94,.25);}
-  .pcard.vert .pstatus{color:var(--vert);}
-  .pcard.orange{border-color:var(--orange); box-shadow:0 0 28px rgba(245,158,11,.25);}
-  .pcard.orange .pstatus{color:var(--orange);}
-  .pcard.rouge{border-color:var(--rouge); box-shadow:0 0 34px rgba(239,68,68,.45); animation:beat 1.2s infinite;}
-  .pcard.rouge .pstatus{color:var(--rouge);}
-  @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
-
-  .qbox{background:var(--panel); border:2px solid var(--line); border-radius:20px; padding:40px 30px; margin-top:16px; text-align:center; min-height:140px; display:flex; align-items:center; justify-content:center;}
-  .qbox .qtext{font-size:2.2rem; font-weight:700; line-height:1.35;}
-  .abox{margin-top:18px; text-align:center; font-size:2.4rem; font-weight:900; color:var(--vert); min-height:3rem;}
-  .abox.hidden-a{visibility:hidden;}
-
-  .mgtitle{text-align:center; font-size:1.6rem; color:var(--or); margin:8px 0 16px;}
-  #mggrid{display:grid; grid-template-columns:repeat(5,1fr); gap:14px;}
-  .mgcell{background:var(--panel); border:2px solid var(--line); border-radius:14px; padding:24px 12px; text-align:center; font-size:1.15rem; min-height:84px; display:flex; align-items:center; justify-content:center; transition:.3s;}
-  .mgcell.hidden{color:transparent; position:relative;}
-  .mgcell.hidden::after{content:"★"; position:absolute; color:#3d4478; font-size:1.8rem;}
-  .mgcell.ok{border-color:var(--vert); color:var(--vert); background:rgba(34,197,94,.08);}
-  .mgcell.ko{border-color:var(--rouge); color:var(--rouge); background:rgba(239,68,68,.12); text-decoration:line-through; font-weight:800;}
-
-  .duelwrap{text-align:center;}
-  .duelvs{font-size:2rem; font-weight:800;}
-  .duelvs .r{color:var(--rouge);} .duelvs .c{color:var(--or); font-size:1.3rem; margin:0 14px;}
-  #duelclock{font-size:clamp(5rem,18vw,11rem); font-weight:900; font-variant-numeric:tabular-nums; line-height:1; margin:14px 0;}
-  #duelclock.run{color:var(--or); text-shadow:0 0 50px rgba(251,191,36,.5);}
-  #duelclock.low{color:var(--rouge); text-shadow:0 0 50px rgba(239,68,68,.6); animation:beat .5s infinite;}
-
-  .hidden{display:none !important;}
-  #banner{background:var(--rouge); color:#fff; padding:10px; text-align:center; font-size:.9rem;}
-  #banner.ok{background:#14532d;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;min-height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,'Segoe UI',Roboto,sans-serif}
+  body{min-height:100vh;overflow-x:hidden}
+  h1{font-weight:900;font-size:clamp(1.7rem,3vw,2.8rem);text-align:center;color:var(--or);letter-spacing:3px;text-transform:uppercase;margin:14px 0 6px}
+  .zone-label{color:var(--dim);text-transform:uppercase;letter-spacing:3px;font-size:clamp(.72rem,1vw,.95rem);text-align:center;margin-top:24px}
+  main{padding:clamp(12px,2vw,24px);max-width:1600px;margin:0 auto}
+  #players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:12px}
+  .pcard{background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:clamp(14px,2vw,24px) 12px;text-align:center;transition:.3s;min-width:0}
+  .pcard .pname{font-size:clamp(1.15rem,2.1vw,2rem);font-weight:800;overflow-wrap:anywhere}
+  .pcard .pstatus{margin-top:8px;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+  .pcard.vert{border-color:var(--vert);box-shadow:0 0 28px rgba(34,197,94,.25)}
+  .pcard.vert .pstatus{color:var(--vert)}
+  .pcard.orange{border-color:var(--orange);box-shadow:0 0 28px rgba(245,158,11,.25)}
+  .pcard.orange .pstatus{color:var(--orange)}
+  .pcard.rouge{border-color:var(--rouge);box-shadow:0 0 34px rgba(239,68,68,.45);animation:beat 1.2s infinite}
+  .pcard.rouge .pstatus{color:var(--rouge)}
+  @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+  .qbox{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:clamp(24px,4vw,48px) 24px;margin-top:16px;text-align:center;min-height:140px;display:flex;align-items:center;justify-content:center}
+  .qbox .qtext{font-size:clamp(1.5rem,3vw,2.8rem);font-weight:700;line-height:1.35}
+  .abox{margin-top:18px;text-align:center;font-size:clamp(1.7rem,3vw,3rem);font-weight:900;color:var(--vert);min-height:3rem}
+  .abox.hidden-a{visibility:hidden}
+  .mgtitle{text-align:center;font-size:clamp(1.2rem,2vw,1.8rem);color:var(--or);margin:8px 0 16px}
+  #mggrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+  .mgcell{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:24px 12px;text-align:center;font-size:clamp(.95rem,1.6vw,1.35rem);min-height:84px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
+  .mgcell.hidden{color:transparent;position:relative}
+  .mgcell.hidden::after{content:"★";position:absolute;color:#3d4478;font-size:1.8rem}
+  .mgcell.ok{border-color:var(--vert);color:var(--vert);background:rgba(34,197,94,.08)}
+  .mgcell.ko{border-color:var(--rouge);color:var(--rouge);background:rgba(239,68,68,.12);text-decoration:line-through;font-weight:800}
+  .duelwrap{text-align:center}
+  .duelvs{font-size:clamp(1.3rem,2.4vw,2.2rem);font-weight:800;overflow-wrap:anywhere}
+  .duelvs .r{color:var(--rouge)} .duelvs .c{color:var(--or);font-size:1.3rem;margin:0 14px}
+  #duelclock{font-size:clamp(5rem,18vw,11rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1;margin:14px 0}
+  #duelclock.run{color:var(--or);text-shadow:0 0 50px rgba(251,191,36,.5)}
+  #duelclock.low{color:var(--rouge);text-shadow:0 0 50px rgba(239,68,68,.6);animation:beat .5s infinite}
+  .hidden{display:none!important}
+  #banner{background:var(--rouge);color:#fff;padding:10px;text-align:center;font-size:.9rem}
+  #banner.ok{background:#14532d}
+  @media(max-width:700px){#players{grid-template-columns:repeat(2,minmax(0,1fr))}#mggrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-
-<!-- ⚠️ COLLE TA CONFIG FIREBASE ICI (voir README) -->
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
-<script>
-const firebaseConfig = {
-  apiKey: "AIzaSyDPtV-_bMxcH0nMYz6tqDWIaZsEc3YcQ4U",
-  authDomain: "coups-f6c56.firebaseapp.com",
-  databaseURL: "https://coups-f6c56-default-rtdb.firebaseio.com",
-  projectId: "coups-f6c56",
-  storageBucket: "coups-f6c56.firebasestorage.app",
-  messagingSenderId: "31681074565",
-  appId: "1:31681074565:web:f7c9e42c356aaabee1a0ec"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
-const stateRef = db.ref('game/state');
-
-stateRef.on('value', snap => {
-  const s = snap.val();
-  if(!s){ document.getElementById('banner').textContent = "En attente de l'administrateur…"; return; }
-  document.getElementById('banner').className = 'hidden';
-  render(s);
-});
-stateRef.on('error', ()=>{});
-</script>
-
 <div id="banner" class="ok">Connexion à Firebase…</div>
-
 <main>
   <h1>Les 12 Coups de Minuit</h1>
-
   <div class="zone-label">Les candidats</div>
   <div id="players"></div>
 
@@ -111,55 +79,97 @@ stateRef.on('error', ()=>{});
   </div>
 </main>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDPtV-_bMxcH0nMYz6tqDWIaZsEc3YcQ4U",
+  authDomain: "coups-f6c56.firebaseapp.com",
+  databaseURL: "https://coups-f6c56-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "coups-f6c56",
+  storageBucket: "coups-f6c56.firebasestorage.app",
+  messagingSenderId: "31681074565",
+  appId: "1:31681074565:web:f7c9e42c356aaabee1a0ec"
+};
+
 const ST_LABEL = {vert:'En jeu', orange:'1 erreur', rouge:'En danger'};
-function esc(s){ return String(s||'').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function esc(s){
+  return String(s ?? '').replace(/[&<>"]/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
+  }[m]));
+}
 
 function render(s){
-  // Joueurs
   const pc = document.getElementById('players');
   pc.innerHTML = '';
-  (s.players||[]).forEach(p=>{
+  (Array.isArray(s.players) ? s.players : []).forEach(p => {
     const d = document.createElement('div');
-    d.className = 'pcard ' + (p.color||'vert');
-    d.innerHTML = `<div class="pname">${esc(p.name)}</div><div class="pstatus">${ST_LABEL[p.color]||''}</div>`;
+    const color = ['vert','orange','rouge'].includes(p.color) ? p.color : 'vert';
+    d.className = 'pcard ' + color;
+    d.innerHTML = `<div class="pname">${esc(p.name)}</div><div class="pstatus">${ST_LABEL[color]}</div>`;
     pc.appendChild(d);
   });
 
-  // Question
-  const q = (s.questions||[])[s.qIndex||0] || {q:'',a:''};
-  const showQ = !s.mgActive && !s.duelVisible && s.showQ;
+  const questions = Array.isArray(s.questions) ? s.questions : [];
+  const q = questions[s.qIndex || 0] || {q:'',a:''};
+  const showQ = !s.mgActive && !s.duelVisible && !!s.showQ;
   document.getElementById('qzone').classList.toggle('hidden', !showQ);
   document.getElementById('pjQ').textContent = q.q || '…';
   const ab = document.getElementById('pjA');
   ab.textContent = q.a || '';
   ab.classList.toggle('hidden-a', !s.showA);
 
-  // Mini-jeu
   document.getElementById('mgzone').classList.toggle('hidden', !s.mgActive);
   document.getElementById('pjMgTitle').textContent = s.mgTitle || '10 réponses… une seule est fausse !';
-  const g = document.getElementById('mggrid');
-  g.innerHTML = '';
-  (s.mgAnswers||[]).forEach(a=>{
+  const grid = document.getElementById('mggrid');
+  grid.innerHTML = '';
+  (Array.isArray(s.mgAnswers) ? s.mgAnswers : []).forEach(a => {
     const d = document.createElement('div');
     d.className = 'mgcell';
-    if(!a.revealed){ d.classList.add('hidden'); }
-    else { d.textContent = a.text || '—'; d.classList.add(a.verdict==='ko' ? 'ko' : 'ok'); }
-    g.appendChild(d);
+    if(!a.revealed) d.classList.add('hidden');
+    else {
+      d.textContent = a.text || '—';
+      d.classList.add(a.verdict === 'ko' ? 'ko' : 'ok');
+    }
+    grid.appendChild(d);
   });
 
-  // Duel
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
-    const red = (s.players||[])[s.duelRed||0], opp = (s.players||[])[s.duelOpp||1];
+    const players = Array.isArray(s.players) ? s.players : [];
+    const red = players[s.duelRed || 0], opp = players[s.duelOpp || 1];
     document.getElementById('pjDuelVs').innerHTML =
-      `<span class="r">⚔️ ${esc(red && red.name)}</span><span class="c">vs</span><span class="r">${esc(opp && opp.name)}</span>`;
-    const r = Math.max(0, s.duelRemaining||0);
+      `<span class="r">⚔️ ${esc(red?.name || 'Joueur 1')}</span><span class="c">vs</span><span class="r">${esc(opp?.name || 'Joueur 2')}</span>`;
+    const r = Math.max(0, Number(s.duelRemaining) || 0);
     const el = document.getElementById('duelclock');
     el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
     el.className = s.duelRunning ? (r<=10 ? 'low' : 'run') : '';
     document.getElementById('pjDuelTurn').textContent = s.duelRunning ? '⏱ Le chrono tourne…' : 'En attente';
   }
+}
+
+try {
+  if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  db.ref('game/state').on('value', snap => {
+    const state = snap.val();
+    if(!state){
+      const banner = document.getElementById('banner');
+      banner.textContent = "En attente de l'administrateur…";
+      banner.className = 'ok';
+      return;
+    }
+    document.getElementById('banner').className = 'hidden';
+    render(state);
+  }, error => {
+    const banner = document.getElementById('banner');
+    banner.textContent = 'Erreur Firebase : ' + error.message;
+    banner.className = '';
+  });
+} catch(error) {
+  const banner = document.getElementById('banner');
+  banner.textContent = 'Initialisation Firebase impossible : ' + error.message;
+  banner.className = '';
 }
 </script>
 </body>
