@@ -33,6 +33,8 @@
   .stbtns button{padding:10px 12px; font-weight:700;}
   .stbtns .b-err.on{background:var(--orange); color:#221400;}
   .stbtns .b-err.on2{background:var(--rouge);}
+  .stbtns .b-err.on3{background:#475569; color:#fff;}
+  .stbtns .b-prof{color:var(--or);}
   .stbtns .b-ok{color:var(--vert);}
   .list{max-height:200px; overflow-y:auto; margin-top:10px;}
   .item{display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:.9rem;}
@@ -156,6 +158,10 @@ function defaultState(){
     ],
     qIndex: 0, showQ: true, showA: false,
     qSelected: -1, qAutreRevealed: false, qAutreVerdict: null,
+    // --- Profil plein écran d'une joueuse ---
+    profileVisible: false, profileIdx: 0,
+    // --- Jingle (vidéo d'intro) ---
+    jingle: false,
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
     mgBank: [],
@@ -274,6 +280,12 @@ setInterval(()=>{
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 function render(){ renderPlayers(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel(); }
 
+  /* ---- Jingle : vidéo plein écran sur la diffusion ---- */
+  const bj = document.getElementById('btnJingle');
+  if(bj){
+    bj.textContent = state.jingle ? '⏹ Arrêter le jingle' : '🎵 Jingle';
+    bj.className = state.jingle ? 'danger' : 'primary';
+  }
 /* ---- Joueurs (avec photos) ---- */
 function buildSelects(){
   const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
@@ -299,7 +311,9 @@ function renderPlayers(){
   state.players.forEach((p,i)=>{
     const row = document.createElement('div');
     row.className = 'prow';
-    const nb = p.color==='vert' ? 0 : p.color==='orange' ? 1 : 2;
+    // Cycle : vert → orange (1 erreur) → rouge (2 erreurs) → éliminé
+    const ERR_LABEL = {vert:'❌ Erreur', orange:'❌ Erreur (1)', rouge:'❌ Erreur (2)', elimine:'💀 Éliminé'};
+    const errCls = p.color==='orange' ? ' on' : p.color==='rouge' ? ' on2' : p.color==='elimine' ? ' on3' : '';
     row.innerHTML = `
       <label class="pphoto" title="Choisir une photo de profil">
         <input type="file" accept="image/*" data-photo="${i}" style="display:none" />
@@ -307,8 +321,9 @@ function renderPlayers(){
       </label>
       <input type="text" value="${esc(p.name)}" data-pn="${i}" />
       <div class="stbtns">
-        <button class="b-err ${nb===1?'on':nb===2?'on2':''}" data-err="${i}" title="Signaler une erreur">❌ Erreur (${nb})</button>
+        <button class="b-err${errCls}" data-err="${i}" title="Signaler une erreur">${ERR_LABEL[p.color] || ERR_LABEL.vert}</button>
         <button class="b-ok" data-ok="${i}" title="Remettre à zéro">✅</button>
+        <button class="b-prof" data-prof="${i}" title="Afficher le profil sur l'écran">🖼 Profil</button>
       </div>`;
     ap.appendChild(row);
     row.querySelector('input[data-photo]').onchange = (e)=>{
@@ -326,10 +341,19 @@ function renderPlayers(){
       renderDuel(); renderProvoc();
     };
     row.querySelector('.b-err').onclick = ()=>{
-      state.players[i].color = state.players[i].color==='vert' ? 'orange' : 'rouge';
+      const cycle = {vert:'orange', orange:'rouge', rouge:'elimine', elimine:'elimine'};
+      state.players[i].color = cycle[state.players[i].color] || 'orange';
       push(); buildSelects(); renderPlayers();
     };
     row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); buildSelects(); renderPlayers(); };
+    row.querySelector('.b-prof').onclick = ()=>{
+      state.profileIdx = i;
+      state.profileVisible = !state.profileVisible || state.profileIdx !== i;
+      if(state.profileVisible){
+        state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.starVisible = false; state.jingle = false;
+      }
+      push(); renderPlayers();
+    };
   });
   buildSelects();
 }
@@ -731,6 +755,12 @@ document.getElementById('btnProvocShow').onclick = ()=>{
   push();
 };
 
+/* ---- Jingle ---- */
+document.getElementById('btnJingle').onclick = ()=>{
+  state.jingle = !state.jingle;
+  push(); render();
+};
+
 /* ---- Quiz du duel de provocation ---- */
 document.getElementById('btnProvocQAdd').onclick = ()=>{
   const q = document.getElementById('inpProvocQ').value.trim();
@@ -825,10 +855,15 @@ render();
 <div id="banner" class="ok">Connexion à Firebase…</div>
 
 <main>
+  <div class="card" style="text-align:center;">
+    <button class="primary" id="btnJingle" style="font-size:1.05rem; padding:12px 22px;">🎵 Jingle</button>
+    <div class="note">Envoie la vidéo « video.html » de ton site GitHub en plein écran sur la diffusion (le fichier doit être dans le même dossier que la page Diffusion). Reclique pour arrêter.</div>
+  </div>
+
   <div class="card">
     <h2>👥 Joueuses &amp; erreurs</h2>
     <div id="adminPlayers"></div>
-    <div class="note">Clique sur 📷 (ou sur la photo) pour choisir une photo de profil : elle est redimensionnée puis envoyée sur l'écran, notamment pour les duels en mode affrontement. « ❌ Erreur » : 1er clic → 🟠 orange (1 erreur), 2e clic → 🔴 rouge (2 erreurs, duel obligatoire). « ✅ » remet la joueuse au vert. Les noms saisis se mettent à jour automatiquement dans les duels.</div>
+    <div class="note">Clique sur 📷 (ou sur la photo) pour choisir une photo de profil : elle est redimensionnée puis envoyée sur l'écran, notamment pour les duels en mode affrontement. « ❌ Erreur » fait évoluer la joueuse : 1er clic → 🟠 orange (1 erreur), 2e clic → 🔴 rouge (2 erreurs, duel obligatoire), 3e clic → 💀 éliminée. « ✅ » remet au vert. « 🖼 Profil » affiche la photo et le nom de la joueuse en grand sur l'écran (reclique pour retirer). Les noms saisis se mettent à jour automatiquement dans les duels.</div>
   </div>
 
   <div class="card">
