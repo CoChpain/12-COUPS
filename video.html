@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DJ Potache - C'est Un Beauf (Plein Écran)</title>
+    <title>Générique - Plein Écran</title>
     <style>
         * {
             margin: 0;
@@ -15,13 +15,15 @@
             height: 100%;
             background-color: #000;
             overflow: hidden;
-            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        iframe {
+        video {
             width: 100vw;
             height: 100vh;
-            border: none;
-            display: block;
+            object-fit: contain; /* S'assure que la vidéo garde son ratio sans être déformée */
+            background: #000;
         }
         #overlay {
             position: fixed;
@@ -52,57 +54,33 @@
 <body>
 
     <div id="overlay">
-        <button id="start-btn">▶ Lancer la vidéo en plein écran avec le son</button>
+        <button id="start-btn">▶ Lancer la vidéo en plein écran</button>
     </div>
 
-    <div id="player"></div>
+    <!-- Remplissez l'attribut src avec le lien brut (raw) de votre fichier sur GitHub -->
+    <video id="my-video" src="VOTRE_LIEN_BRUT_GITHUB/generique_les_12_coups_de_bites.mp4" loop controls></video>
 
     <script>
-        // Chargement de l'API IFrame YouTube
-        var tag = document.createElement('script');
-        tag.src = "https://www.youtube.com/iframe_api";
-        var firstScriptTag = document.getElementsByTagName('script')[0];
-        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+        const video = document.getElementById('my-video');
+        const overlay = document.getElementById('overlay');
+        const btn = document.getElementById('start-btn');
 
-        var player;
-        function onYouTubeIframeAPIReady() {
-            player = new YT.Player('player', {
-                videoId: '82PT9RWYO8I',
-                playerVars: {
-                    'autoplay': 0,
-                    'controls': 1,
-                    'loop': 1,
-                    'playlist': '82PT9RWYO8I', // Obligatoire pour la boucle
-                    'rel': 0,
-                    'modestbranding': 1
-                },
-                events: {
-                    'onStateChange': function(event) {
-                        // Sécurité supplémentaire pour relancer en boucle
-                        if (event.data === YT.PlayerState.ENDED) {
-                            player.playVideo();
-                        }
-                    }
-                }
-            });
-        }
+        btn.addEventListener('click', function() {
+            // Masquer le bouton
+            overlay.style.display = 'none';
 
-        // Déclenchement au clic : son activé + lecture + vrai plein écran
-        document.getElementById('start-btn').addEventListener('click', function() {
-            document.getElementById('overlay').style.display = 'none';
-            
-            if (player && player.unMute) {
-                player.unMute();
-                player.setVolume(100);
-                player.playVideo();
-            }
+            // Activer le son et lancer la lecture
+            video.muted = false;
+            video.play();
 
-            // Passage en plein écran natif du navigateur
+            // Passer la page entière en mode plein écran natif
             var elem = document.documentElement;
             if (elem.requestFullscreen) {
                 elem.requestFullscreen();
             } else if (elem.webkitRequestFullscreen) { /* Safari */
                 elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) { /* IE/Edge */
+                elem.msRequestFullscreen();
             }
         });
     </script>
