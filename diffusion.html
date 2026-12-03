@@ -34,7 +34,7 @@
   .qbox .qtext{font-size:clamp(1.5rem,3vw,2.8rem);font-weight:700;line-height:1.35}
   .abox{margin-top:18px;text-align:center;font-size:clamp(1.7rem,3vw,3rem);font-weight:900;color:var(--vert);min-height:3rem}
   .abox.hidden-a{visibility:hidden}
-  /* Tuiles « L'AUTRE » (en blanc, comme les autres réponses) */
+  /* Tuiles « L'AUTRE » */
   #qtiles{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:18px}
   .qtile{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px) 18px;text-align:center;font-size:clamp(1.1rem,2.2vw,2rem);font-weight:800;min-width:clamp(140px,18vw,260px);min-height:70px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s;color:var(--txt)}
   .qtile.selected{border-color:var(--or);color:var(--or);box-shadow:0 0 30px rgba(251,191,36,.4);transform:scale(1.04)}
@@ -55,7 +55,7 @@
   .duelclock{font-size:clamp(3rem,9vw,6.5rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
   .duelclock.run{color:var(--or);text-shadow:0 0 50px rgba(251,191,36,.5)}
   .duelclock.low{color:var(--rouge);text-shadow:0 0 50px rgba(239,68,68,.6);animation:beat .5s infinite}
-  /* Quiz du duel de provocation (4 propositions avec images) */
+  /* Quiz du duel de provocation */
   .pqtitle{text-align:center;font-size:clamp(1.2rem,2.2vw,2rem);font-weight:800;margin:12px 0 14px;line-height:1.35}
   #pqgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
   .pq{background:var(--panel);border:3px solid var(--line);border-radius:16px;overflow:hidden;text-align:center;transition:.3s}
@@ -68,8 +68,6 @@
   .mgcell{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:24px 12px;text-align:center;font-size:clamp(.95rem,1.6vw,1.35rem);min-height:84px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
   .mgcell.ok{border-color:var(--vert);color:var(--vert);background:rgba(34,197,94,.08)}
   .mgcell.ko{border-color:var(--rouge);color:var(--rouge);background:rgba(239,68,68,.12);text-decoration:line-through;font-weight:800}
-  .duelwrap{text-align:center}
-  .duelclocks2{margin-top:6px}
   /* Étoile mystère */
   .star-stage{position:relative;width:min(760px,92%);margin:16px auto 0;aspect-ratio:4/3;overflow:hidden;background:#05070f;border:2px solid var(--line);border-radius:16px;display:grid;place-items:center}
   #starImage{display:none;width:100%;height:100%;object-fit:cover}
@@ -81,9 +79,9 @@
   #profilezone{position:fixed;inset:0;background:radial-gradient(circle at center,#1c2142,#0b0d1a 75%);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vw,40px)}
   #profilezone .bigphoto{width:min(46vh,60vw);height:min(46vh,60vw);border-radius:50%;object-fit:cover;border:8px solid var(--or);box-shadow:0 0 90px rgba(251,191,36,.5)}
   #profilezone .bigname{font-size:clamp(2.2rem,7vw,5.5rem);font-weight:900;text-align:center;color:var(--txt);overflow-wrap:anywhere}
-  /* Jingle : vidéo plein écran */
-  #jinglezone{position:fixed;inset:0;background:#000;z-index:60}
-  #jinglezone iframe{width:100%;height:100%;border:0}
+  /* Jingle : vidéo plein écran native */
+  #jinglezone{position:fixed;inset:0;background:#000;z-index:60;display:flex;justify-content:center;align-items:center}
+  #jinglezone video{width:100vw;height:100vh;object-fit:contain;background:#000}
   .hidden{display:none!important}
   #banner{background:var(--rouge);color:#fff;padding:10px;text-align:center;font-size:.9rem}
   #banner.ok{background:#14532d}
@@ -150,8 +148,9 @@
     <div id="profileName" class="bigname"></div>
   </div>
 
+  <!-- Remplacement de l'iframe par la balise vidéo native -->
   <div id="jinglezone" class="hidden">
-    <iframe id="jingleFrame" src="video.html" allow="autoplay; fullscreen" title="Jingle"></iframe>
+    <video id="jingleVideo" src="https://cochpain.github.io/12-COUPS/generique_les_12_coups_de_bites.mp4" loop playsinline></video>
   </div>
 </main>
 
@@ -181,7 +180,7 @@ function explainError(e){
 const ST_LABEL = {vert:'En jeu', orange:'1 erreur', rouge:'En danger', elimine:'Éliminée'};
 function esc(s){
   return String(s ?? '').replace(/[&<>"]/g, m => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
+    '&':'&','<':'<','>':'>','"':'"'
   }[m]));
 }
 function toArray(v){
@@ -194,6 +193,9 @@ const fmt = v => {
   return Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
 };
 const photoOrPlaceholder = (p) => p && p.photo ? p.photo : '';
+
+const jingleVideo = document.getElementById('jingleVideo');
+let lastJingleState = false;
 
 function render(s){
   const players = toArray(s.players);
@@ -219,7 +221,6 @@ function render(s){
   ab.textContent = q.a || '';
   ab.classList.toggle('hidden-a', !s.showA);
 
-  /* ---- Tuiles : Réponse 1, Réponse 2, L'AUTRE (en blanc) ---- */
   const tiles = document.getElementById('qtiles');
   tiles.innerHTML = '';
   const selected = Number.isFinite(+s.qSelected) ? +s.qSelected : -1;
@@ -250,14 +251,12 @@ function render(s){
     grid.appendChild(d);
   });
 
-  /* ---- Duel de provocation : photos en mode affrontement ---- */
   document.getElementById('provoczone').classList.toggle('hidden', !s.provocVisible);
   if(s.provocVisible){
     const ch = players[s.provocChallenger || 0] || {}, tg = players[s.provocTarget || 1] || {};
     document.getElementById('provocFaceoff').innerHTML = faceoffHtml(ch, tg, '⚔️');
     document.getElementById('pjProvocStatus').textContent = 'Le duel de provocation';
 
-    /* Quiz : 4 propositions avec images */
     const quizOn = !!s.provocQuizOn;
     const quizZone = document.getElementById('provocQuizZone');
     quizZone.classList.toggle('hidden', !quizOn);
@@ -276,7 +275,6 @@ function render(s){
     }
   }
 
-  /* ---- Duel final : photos face à face ---- */
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
     const red = players[s.duelRed || 0] || {}, opp = players[s.duelOpp || 1] || {};
@@ -299,7 +297,6 @@ function render(s){
       : 'En attente';
   }
 
-  /* ---- Étoile mystère ---- */
   const starOn = !!s.starVisible;
   document.getElementById('starzone').classList.toggle('hidden', !starOn);
   if(starOn){
@@ -329,7 +326,6 @@ function render(s){
         tw.dataset.grid = String(n);
         tw.dataset.img = s.starImg.slice(-40);
       }
-      // La case d'indice k est visible si sa position dans l'ordre de révélation < revealed
       const pos = new Map();
       order.forEach((tileIdx, seq) => { if(!pos.has(tileIdx)) pos.set(tileIdx, seq); });
       Array.from(tw.children).forEach((t, i) => {
@@ -343,7 +339,6 @@ function render(s){
     }
   }
 
-  /* ---- Profil plein écran ---- */
   const profOn = !!s.profileVisible;
   const pz = document.getElementById('profilezone');
   pz.classList.toggle('hidden', !profOn);
@@ -355,11 +350,23 @@ function render(s){
     else { ph.removeAttribute('src'); ph.style.display = 'none'; }
   }
 
-  /* ---- Jingle (vidéo plein écran) ---- */
-  document.getElementById('jinglezone').classList.toggle('hidden', !s.jingle);
+  /* ---- Gestion du Jingle vidéo ---- */
+  const jingleActive = !!s.jingle;
+  document.getElementById('jinglezone').classList.toggle('hidden', !jingleActive);
+
+  if (jingleActive && !lastJingleState) {
+    // Le jingle vient de s'activer : on relance la vidéo au début avec le son
+    jingleVideo.currentTime = 0;
+    jingleVideo.muted = false;
+    jingleVideo.volume = 1.0;
+    jingleVideo.play().catch(err => console.log("Lecture automatique bloquée par le navigateur :", err));
+  } else if (!jingleActive && lastJingleState) {
+    // Le jingle vient de se désactiver : on met en pause
+    jingleVideo.pause();
+  }
+  lastJingleState = jingleActive;
 }
 
-/* Montage « affrontement » : deux photos face à face avec un VS central */
 function faceoffHtml(a, b, vsLabel){
   const fig = (p, cls) => {
     const photo = p && p.photo
