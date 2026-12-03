@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Générique - Plein Écran</title>
+    <title>Générique - Plein Écran Automatique</title>
     <style>
         * {
             margin: 0;
@@ -18,62 +18,52 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            cursor: pointer;
         }
         video {
             width: 100vw;
             height: 100vh;
-            object-fit: contain; /* S'assure que la vidéo garde son ratio sans être déformée */
+            object-fit: contain;
             background: #000;
         }
-        #overlay {
+        #sound-hint {
             position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.85);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 10;
-        }
-        #start-btn {
-            padding: 18px 36px;
-            font-size: 1.2rem;
-            font-weight: bold;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
             color: #fff;
-            background-color: #e62117;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: transform 0.2s, background-color 0.2s;
-        }
-        #start-btn:hover {
-            background-color: #cc181e;
-            transform: scale(1.05);
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-family: sans-serif;
+            font-size: 0.95rem;
+            pointer-events: none;
+            transition: opacity 0.5s;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
         }
     </style>
 </head>
 <body>
 
-    <div id="overlay">
-        <button id="start-btn">▶ Lancer la vidéo en plein écran</button>
-    </div>
+    <div id="sound-hint">🔊 Cliquez n'importe où pour activer le son et le plein écran</div>
 
-    <!-- Remplissez l'attribut src avec le lien brut (raw) de votre fichier sur GitHub -->
-    <video id="my-video" src="https://cochpain.github.io/12-COUPS/generique_les_12_coups_de_bites.mp4" loop controls></video>
+    <!-- autoplay et muted obligatoires pour que la vidéo se lance toute seule immédiatement -->
+    <video id="my-video" src="https://cochpain.github.io/12-COUPS/generique_les_12_coups_de_bites.mp4" autoplay muted loop playsinline></video>
 
     <script>
         const video = document.getElementById('my-video');
-        const overlay = document.getElementById('overlay');
-        const btn = document.getElementById('start-btn');
+        const hint = document.getElementById('sound-hint');
 
-        btn.addEventListener('click', function() {
-            // Masquer le bouton
-            overlay.style.display = 'none';
+        // Dès que l'utilisateur clique n'importe où sur la page :
+        document.body.addEventListener('click', function() {
+            // 1. Active le son
+            if (video.muted) {
+                video.muted = false;
+                video.volume = 1.0;
+            }
 
-            // Activer le son et lancer la lecture
-            video.muted = false;
-            video.play();
-
-            // Passer la page entière en mode plein écran natif
+            // 2. Passe en plein écran
             var elem = document.documentElement;
             if (elem.requestFullscreen) {
                 elem.requestFullscreen();
@@ -82,7 +72,10 @@
             } else if (elem.msRequestFullscreen) { /* IE/Edge */
                 elem.msRequestFullscreen();
             }
-        });
+
+            // 3. Fait disparaître le message d'indication
+            hint.style.opacity = '0';
+        }, { once: true });
     </script>
 
 </body>
