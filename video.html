@@ -3,42 +3,109 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DJ Potache - C'est Un Beauf en Boucle</title>
+    <title>DJ Potache - C'est Un Beauf (Plein Écran)</title>
     <style>
-        body {
-            background-color: #111;
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            font-family: sans-serif;
+        }
+        iframe {
+            width: 100vw;
+            height: 100vh;
+            border: none;
+            display: block;
+        }
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
-            margin: 0;
+            z-index: 10;
         }
-        .video-container {
-            position: relative;
-            width: 100%;
-            max-width: 900px;
-            padding-bottom: 56.25%; /* Ratio 16:9 */
-            height: 0;
+        #start-btn {
+            padding: 18px 36px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #fff;
+            background-color: #e62117;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
         }
-        .video-container iframe {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            border: 0;
+        #start-btn:hover {
+            background-color: #cc181e;
+            transform: scale(1.05);
         }
     </style>
 </head>
 <body>
 
-    <div class="video-container">
-        <iframe src="https://www.youtube.com/embed/82PT9RWYO8I?autoplay=1&mute=1&loop=1&playlist=82PT9RWYO8I" 
-                title="DJ Potache - C'est Un Beauf" 
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-                allowfullscreen>
-        </iframe>
+    <div id="overlay">
+        <button id="start-btn">▶ Lancer la vidéo en plein écran avec le son</button>
     </div>
+
+    <div id="player"></div>
+
+    <script>
+        // Chargement de l'API IFrame YouTube
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        var player;
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                videoId: '82PT9RWYO8I',
+                playerVars: {
+                    'autoplay': 0,
+                    'controls': 1,
+                    'loop': 1,
+                    'playlist': '82PT9RWYO8I', // Obligatoire pour la boucle
+                    'rel': 0,
+                    'modestbranding': 1
+                },
+                events: {
+                    'onStateChange': function(event) {
+                        // Sécurité supplémentaire pour relancer en boucle
+                        if (event.data === YT.PlayerState.ENDED) {
+                            player.playVideo();
+                        }
+                    }
+                }
+            });
+        }
+
+        // Déclenchement au clic : son activé + lecture + vrai plein écran
+        document.getElementById('start-btn').addEventListener('click', function() {
+            document.getElementById('overlay').style.display = 'none';
+            
+            if (player && player.unMute) {
+                player.unMute();
+                player.setVolume(100);
+                player.playVideo();
+            }
+
+            // Passage en plein écran natif du navigateur
+            var elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen();
+            }
+        });
+    </script>
 
 </body>
 </html>
