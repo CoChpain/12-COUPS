@@ -31,6 +31,13 @@
   .qbox .qtext{font-size:clamp(1.5rem,3vw,2.8rem);font-weight:700;line-height:1.35}
   .abox{margin-top:18px;text-align:center;font-size:clamp(1.7rem,3vw,3rem);font-weight:900;color:var(--vert);min-height:3rem}
   .abox.hidden-a{visibility:hidden}
+  /* Tuiles « L'AUTRE » */
+  #qtiles{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .qtile{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px) 18px;text-align:center;font-size:clamp(1.1rem,2.2vw,2rem);font-weight:800;min-width:clamp(140px,18vw,260px);min-height:70px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
+  .qtile.autre{color:var(--or)}
+  .qtile.selected{border-color:var(--or);color:var(--or);box-shadow:0 0 30px rgba(251,191,36,.4);transform:scale(1.04)}
+  .qtile.ok{border-color:var(--vert);color:var(--vert);background:rgba(34,197,94,.1);box-shadow:0 0 30px rgba(34,197,94,.35)}
+  .qtile.ko{border-color:var(--rouge);color:var(--rouge);background:rgba(239,68,68,.12);text-decoration:line-through;box-shadow:0 0 30px rgba(239,68,68,.35)}
   .mgtitle{text-align:center;font-size:clamp(1.2rem,2vw,1.8rem);color:var(--or);margin:8px 0 16px}
   #mggrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
   .mgcell{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:24px 12px;text-align:center;font-size:clamp(.95rem,1.6vw,1.35rem);min-height:84px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
@@ -64,6 +71,7 @@
   <div id="qzone">
     <div class="zone-label">Question en cours</div>
     <div class="qbox"><div class="qtext" id="pjQ"></div></div>
+    <div id="qtiles"></div>
     <div class="abox hidden-a" id="pjA"></div>
   </div>
 
@@ -71,6 +79,15 @@
     <div class="zone-label">Mini-jeu : 10 réponses… une seule est fausse !</div>
     <div class="mgtitle" id="pjMgTitle"></div>
     <div id="mggrid"></div>
+  </div>
+
+  <div id="provoczone" class="hidden">
+    <div class="zone-label">Le Duel de provocation</div>
+    <div class="duelwrap">
+      <div class="duelvs" id="pjProvocVs"></div>
+      <div class="duelclock" id="provocClock">--</div>
+      <div class="zone-label" id="pjProvocStatus"></div>
+    </div>
   </div>
 
   <div id="duelzone" class="hidden">
@@ -127,6 +144,10 @@ function toArray(v){
   if(v && typeof v === 'object') return Object.values(v);
   return [];
 }
+const fmt = v => {
+  const r = Math.max(0, Number(v) || 0);
+  return Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
+};
 
 function render(s){
   const players = toArray(s.players);
@@ -142,12 +163,32 @@ function render(s){
 
   const questions = toArray(s.questions);
   const q = questions[s.qIndex || 0] || {q:'',a:''};
-  const showQ = !s.mgActive && !s.duelVisible && !!s.showQ;
+  const showQ = !s.mgActive && !s.duelVisible && !s.provocVisible && !!s.showQ;
   document.getElementById('qzone').classList.toggle('hidden', !showQ);
   document.getElementById('pjQ').textContent = q.q || '…';
   const ab = document.getElementById('pjA');
   ab.textContent = q.a || '';
   ab.classList.toggle('hidden-a', !s.showA);
+
+  /* ---- Tuiles : Réponse 1, Réponse 2, Réponse 3 = L'AUTRE ---- */
+  const tiles = document.getElementById('qtiles');
+  tiles.innerHTML = '';
+  const selected = Number.isFinite(+s.qSelected) ? +s.qSelected : -1;
+  const verdict = (s.qAutreVerdict === 'ok' || s.qAutreVerdict === 'ko') ? s.qAutreVerdict : null;
+  const mkTile = (text, idx, isAutre) => {
+    const d = document.createElement('div');
+    let cls = 'qtile';
+    if(isAutre) cls += ' autre';
+    if(selected === idx && verdict !== 'ko') cls += ' selected';
+    if(verdict === 'ok' && (selected === idx || (isAutre && selected === 2))) cls += ' ok';
+    if(verdict === 'ko' && selected === idx) cls += ' ko';
+    d.className = cls;
+    d.textContent = text;
+    tiles.appendChild(d);
+  };
+  if(q.p1) mkTile(q.p1, 0, false);
+  if(q.p2) mkTile(q.p2, 1, false);
+  mkTile(s.qAutreRevealed ? (q.a || 'L\'AUTRE') : 'L\'AUTRE', 2, true);
 
   document.getElementById('mgzone').classList.toggle('hidden', !s.mgActive);
   document.getElementById('pjMgTitle').textContent = s.mgTitle || '10 réponses… une seule est fausse !';
@@ -162,6 +203,21 @@ function render(s){
     grid.appendChild(d);
   });
 
+  /* ---- Duel de provocation ---- */
+  document.getElementById('provoczone').classList.toggle('hidden', !s.provocVisible);
+  if(s.provocVisible){
+    const ch = players[s.provocChallenger || 0] || {}, tg = players[s.provocTarget || 1] || {};
+    document.getElementById('pjProvocVs').innerHTML =
+      `<span class="r">⚔️ ${esc(ch.name || 'En danger')}</span><span class="c">provoque</span><span class="r">${esc(tg.name || 'Provoqué')}</span>`;
+    const el = document.getElementById('provocClock');
+    const r = Math.max(0, Number(s.provocRemaining) || 0);
+    el.textContent = fmt(r);
+    el.className = 'duelclock' + (s.provocRunning ? (r<=10 ? ' low' : ' run') : '');
+    document.getElementById('pjProvocStatus').textContent = s.provocRunning
+      ? '⏱ Duel en cours…'
+      : (r === 0 ? '⏹ Temps écoulé !' : 'En attente du lancement');
+  }
+
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
     const red = players[s.duelRed || 0] || {}, opp = players[s.duelOpp || 1] || {};
@@ -170,10 +226,6 @@ function render(s){
     const redActive = (s.duelActive || 'red') !== 'opp';
     document.getElementById('pjDuelRedName').textContent = red.name || 'Finaliste 1';
     document.getElementById('pjDuelOppName').textContent = opp.name || 'Finaliste 2';
-    const fmt = v => {
-      const r = Math.max(0, Number(v) || 0);
-      return Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
-    };
     const mkClock = (v, elId, sideId, active) => {
       const el = document.getElementById(elId);
       const r = Math.max(0, Number(v) || 0);
