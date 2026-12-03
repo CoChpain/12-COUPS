@@ -82,6 +82,8 @@
   /* Jingle : vidéo plein écran native */
   #jinglezone{position:fixed;inset:0;background:#000;z-index:60;display:flex;justify-content:center;align-items:center}
   #jinglezone video{width:100vw;height:100vh;object-fit:contain;background:#000}
+  /* Écran noir : au-dessus de tout, y compris la bannière */
+  #blackoutzone{position:fixed;inset:0;background:#000;z-index:100}
   .hidden{display:none!important}
   #banner{background:var(--rouge);color:#fff;padding:10px;text-align:center;font-size:.9rem}
   #banner.ok{background:#14532d}
@@ -152,6 +154,9 @@
   <div id="jinglezone" class="hidden">
     <video id="jingleVideo" src="https://cochpain.github.io/12-COUPS/generique_les_12_coups_de_bites.mp4" loop playsinline></video>
   </div>
+
+  <!-- Écran noir : masque tout, y compris la bannière -->
+  <div id="blackoutzone" class="hidden"></div>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -188,6 +193,11 @@ function toArray(v){
   if(v && typeof v === 'object') return Object.values(v);
   return [];
 }
+// Indice de joueuse fiable : "0" ne doit jamais retomber sur 1 (bug des prénoms échangés)
+const pIdx = (v, fallback) => {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
 const fmt = v => {
   const r = Math.max(0, Number(v) || 0);
   return Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
@@ -199,6 +209,16 @@ let lastJingleState = false;
 
 function render(s){
   const players = toArray(s.players);
+
+  /* ---- Écran noir : tout masquer et couper le jingle ---- */
+  const blackout = !!s.blackout;
+  document.getElementById('blackoutzone').classList.toggle('hidden', !blackout);
+  if(blackout){
+    if(!jingleVideo.paused) jingleVideo.pause();
+    lastJingleState = false;
+    return;
+  }
+
   const pc = document.getElementById('players');
   pc.innerHTML = '';
   players.forEach(p => {
@@ -213,7 +233,7 @@ function render(s){
   });
 
   const questions = toArray(s.questions);
-  const q = questions[s.qIndex || 0] || {q:'',a:''};
+  const q = questions[pIdx(s.qIndex, 0)] || {q:'',a:''};
   const showQ = !s.mgActive && !s.duelVisible && !s.provocVisible && !s.starVisible && !!s.showQ;
   document.getElementById('qzone').classList.toggle('hidden', !showQ);
   document.getElementById('pjQ').textContent = q.q || '…';
@@ -253,7 +273,7 @@ function render(s){
 
   document.getElementById('provoczone').classList.toggle('hidden', !s.provocVisible);
   if(s.provocVisible){
-    const ch = players[s.provocChallenger || 0] || {}, tg = players[s.provocTarget || 1] || {};
+    const ch = players[pIdx(s.provocChallenger, 0)] || {}, tg = players[pIdx(s.provocTarget, 1)] || {};
     document.getElementById('provocFaceoff').innerHTML = faceoffHtml(ch, tg, '⚔️');
     document.getElementById('pjProvocStatus').textContent = 'Le duel de provocation';
 
@@ -261,7 +281,7 @@ function render(s){
     const quizZone = document.getElementById('provocQuizZone');
     quizZone.classList.toggle('hidden', !quizOn);
     if(quizOn){
-      const quiz = toArray(s.provocQuiz)[s.provocQuizIdx || 0] || {q:'', options:[], correct:0};
+      const quiz = toArray(s.provocQuiz)[pIdx(s.provocQuizIdx, 0)] || {q:'', options:[], correct:0};
       document.getElementById('pqTitle').textContent = quiz.q || '';
       const pg = document.getElementById('pqgrid');
       pg.innerHTML = '';
@@ -277,7 +297,7 @@ function render(s){
 
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
-    const red = players[s.duelRed || 0] || {}, opp = players[s.duelOpp || 1] || {};
+    const red = players[pIdx(s.duelRed, 0)] || {}, opp = players[pIdx(s.duelOpp, 1)] || {};
     document.getElementById('duelFaceoff').innerHTML = faceoffHtml(red, opp, 'VS');
     const redActive = (s.duelActive || 'red') !== 'opp';
     const mkClock = (v, elId, sideId, active) => {
@@ -343,7 +363,7 @@ function render(s){
   const pz = document.getElementById('profilezone');
   pz.classList.toggle('hidden', !profOn);
   if(profOn){
-    const p = players[s.profileIdx || 0] || {};
+    const p = players[pIdx(s.profileIdx, 0)] || {};
     const ph = document.getElementById('profilePhoto');
     document.getElementById('profileName').textContent = p.name || '';
     if(p.photo){ ph.src = p.photo; ph.style.display = 'block'; }
