@@ -54,6 +54,14 @@
   #banner.warn{background:var(--orange); color:#221400;}
   .hidden{display:none !important;}
   pre.rules{background:#05070f; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:.75rem; overflow-x:auto; text-align:left; white-space:pre; color:#c7d2fe;}
+  .qgrid{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+  .qgrid > div{flex:1; min-width:150px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center;}
+  .qtile{font-weight:700; font-size:.95rem; min-height:44px; display:flex; align-items:center; justify-content:center;}
+  .qtile.autre{color:var(--or);}
+  .qtile.revealed{color:var(--vert);}
+  .qtile.selected{border-color:var(--or); color:var(--or); box-shadow:0 0 18px rgba(251,191,36,.35);}
+  .qtile.validated{background:#14532d; border-radius:8px; color:#fff;}
+  .qtile.ko{background:#7f1d1d; border-radius:8px; color:#fff; text-decoration:line-through;}
 </style>
 </head>
 <body>
@@ -112,11 +120,15 @@ function defaultState(){
       {name:'Joueur 4', color:'vert'},
     ],
     questions: [
-      {q:'Quelle est la capitale de l\'Australie ?', a:'Canberra'},
-      {q:'Combien de côtés a un hexagone ?', a:'6'},
-      {q:'Quel gaz respirons-nous principalement ?', a:'Le dioxygène (oxygène)'},
+      {q:'Quelle est la capitale de l\'Australie ?', a:'Canberra', p1:'', p2:''},
+      {q:'Combien de côtés a un hexagone ?', a:'6', p1:'', p2:''},
+      {q:'Quel gaz respirons-nous principalement ?', a:'Le dioxygène (oxygène)', p1:'', p2:''},
     ],
     qIndex: 0, showQ: true, showA: false,
+    // --- Mode « L'AUTRE » (questions) ---
+    qSelected: -1,           // réponse choisie par le joueur (0 = Réponse 1, 1 = Réponse 2, 2 = L'AUTRE)
+    qAutreRevealed: false,   // la réponse cachée sous L'AUTRE est révélée
+    qAutreVerdict: null,     // 'ok' ou 'ko' après vérification
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
     mgBank: [],
@@ -124,6 +136,10 @@ function defaultState(){
     duelRedDuration: 45, duelOppDuration: 45,
     duelRedRemaining: 45, duelOppRemaining: 45,
     duelActive: 'red', duelRunning: false, duelVisible: false,
+    // --- Duel de provocation ---
+    provocChallenger: 0, provocTarget: 1,
+    provocDuration: 30, provocRemaining: 30,
+    provocRunning: false, provocVisible: false,
   };
 }
 let state = defaultState();
@@ -140,9 +156,13 @@ function normalize(s){
   }));
   let questions = toArr(s.questions);
   out.questions = (questions && questions.length ? questions : d.questions).map(q => ({
-    q: (q && q.q) || '', a: (q && q.a) || ''
+    q: (q && q.q) || '', a: (q && q.a) || '',
+    p1: (q && q.p1) || '', p2: (q && q.p2) || ''
   }));
   out.qIndex = Math.min(Math.max(0, +out.qIndex || 0), Math.max(0, out.questions.length - 1));
+  out.qSelected = [-1,0,1,2].includes(+out.qSelected) ? +out.qSelected : -1;
+  out.qAutreRevealed = !!out.qAutreRevealed;
+  out.qAutreVerdict = (out.qAutreVerdict === 'ok' || out.qAutreVerdict === 'ko') ? out.qAutreVerdict : null;
   out.mgBank = (toArr(s.mgBank) || []).map(m => ({
     title: (m && m.title) || '',
     answers: Array.from({length:10},(_,i)=>{
@@ -161,11 +181,13 @@ function normalize(s){
   if(s.duelOppDuration === undefined && s.duelDuration !== undefined) out.duelOppDuration = +s.duelDuration || 45;
   if(s.duelRedRemaining === undefined && s.duelRemaining !== undefined) out.duelRedRemaining = +s.duelRemaining || 45;
   if(s.duelOppRemaining === undefined && s.duelRemaining !== undefined) out.duelOppRemaining = +s.duelRemaining || 45;
-  ['duelRed','duelOpp'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
-  ['duelRedDuration','duelOppDuration','duelRedRemaining','duelOppRemaining'].forEach(k => { out[k] = Math.max(1, +out[k] || 45); });
+  ['duelRed','duelOpp','provocChallenger','provocTarget'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
+  ['duelRedDuration','duelOppDuration','duelRedRemaining','duelOppRemaining','provocDuration','provocRemaining'].forEach(k => { out[k] = Math.max(1, +out[k] || 45); });
   if(out.duelActive !== 'red' && out.duelActive !== 'opp') out.duelActive = 'red';
   out.duelRed = Math.min(out.duelRed, Math.max(0, out.players.length - 1));
   out.duelOpp = Math.min(out.duelOpp, Math.max(0, out.players.length - 1));
+  out.provocChallenger = Math.min(out.provocChallenger, Math.max(0, out.players.length - 1));
+  out.provocTarget = Math.min(out.provocTarget, Math.max(0, out.players.length - 1));
   return out;
 }
 
@@ -181,8 +203,8 @@ stateRef.once('value').then(snap=>{
 const push = ()=> stateRef.set(state).then(()=>{ if(!banner.classList.contains('warn')) banner.className='hidden'; })
   .catch(e=>{ showBanner(explainError(e), ''); });
 
-/* ==================== CHRONOS DU DUEL (un par finaliste) ==================== */
-// Seul le chrono du finaliste actif est décompté ; on n'écrit que les champs utiles
+/* ==================== CHRONOS (duel final + provocation) ==================== */
+// Duel final : seul le chrono du finaliste actif est décompté
 setInterval(()=>{
   if(state.duelRunning){
     const key = state.duelActive === 'opp' ? 'duelOppRemaining' : 'duelRedRemaining';
@@ -193,11 +215,19 @@ setInterval(()=>{
     stateRef.update(upd).catch(e=>{ showBanner(explainError(e), ''); });
     renderDuel();
   }
+  // Provocation
+  if(state.provocRunning){
+    state.provocRemaining = Math.max(0, (state.provocRemaining||0) - 1);
+    if(state.provocRemaining === 0) state.provocRunning = false;
+    stateRef.update({provocRunning: state.provocRunning, provocRemaining: state.provocRemaining})
+      .catch(e=>{ showBanner(explainError(e), ''); });
+    renderProvoc();
+  }
 }, 1000);
 
 /* ==================== RENDU ==================== */
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
-function render(){ renderPlayers(); renderQuestions(); renderMg(); renderDuel(); }
+function render(){ renderPlayers(); renderQuestions(); renderMg(); renderDuel(); renderProvoc(); }
 
 /* ---- Joueurs ---- */
 function renderPlayers(){
@@ -229,25 +259,77 @@ function renderPlayers(){
   });
   sr.value = String(state.duelRed);
   so.value = String(state.duelOpp);
+  // Selects de la provocation
+  const sc = document.getElementById('selProvocChallenger'), st = document.getElementById('selProvocTarget');
+  sc.innerHTML=''; st.innerHTML='';
+  state.players.forEach((p,i)=>{
+    sc.add(new Option(p.name + (p.color!=='vert' ? ' ⚠️' : ''), String(i)));
+    st.add(new Option(p.name, String(i)));
+  });
+  sc.value = String(state.provocChallenger);
+  st.value = String(state.provocTarget);
 }
 
-/* ---- Questions ---- */
+/* ---- Questions (avec L'AUTRE) ---- */
 function renderQuestions(){
   const ql = document.getElementById('qlist');
   ql.innerHTML = '';
   state.questions.forEach((q,i)=>{
     const d = document.createElement('div');
     d.className = 'item' + (i===state.qIndex ? ' cur' : '');
-    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}</span>`;
-    d.onclick = ()=>{ state.qIndex = i; state.showQ = true; state.showA = false; state.mgActive = false; state.duelVisible = false; push(); render(); };
+    const nbP = [q.p1,q.p2].filter(x=>x).length;
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' proposition(s) + L\'AUTRE)</small>' : ''}</span>`;
+    d.onclick = ()=>{
+      state.qIndex = i; state.showQ = true; state.showA = false;
+      state.mgActive = false; state.duelVisible = false; state.provocVisible = false;
+      state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null;
+      push(); render();
+    };
     ql.appendChild(d);
   });
-  const cur = state.questions[state.qIndex];
-  const iq = document.getElementById('inpQ'), ia = document.getElementById('inpA');
-  if(cur && document.activeElement!==iq && document.activeElement!==ia){ iq.value = cur.q; ia.value = cur.a; }
+  const cur = state.questions[state.qIndex] || {};
+  const iq = document.getElementById('inpQ'), ia = document.getElementById('inpA'),
+        ip1 = document.getElementById('inpP1'), ip2 = document.getElementById('inpP2');
+  if(cur && document.activeElement!==iq && document.activeElement!==ia && document.activeElement!==ip1 && document.activeElement!==ip2){
+    iq.value = cur.q || ''; ia.value = cur.a || ''; ip1.value = cur.p1 || ''; ip2.value = cur.p2 || '';
+  }
+  // Aperçu + sélection de la réponse du joueur + boutons L'AUTRE
+  const t1 = document.getElementById('tileP1'), t2 = document.getElementById('tileP2'), tA = document.getElementById('tileAutre');
+  const setTile = (el, text, idx, isAutre) => {
+    if(!el) return;
+    el.textContent = text;
+    let cls = 'qtile';
+    if(isAutre) cls += ' autre';
+    if(state.qSelected === idx && state.qAutreVerdict !== 'ko') cls += ' selected';
+    if(state.qAutreVerdict === 'ok' && (state.qSelected === idx || (isAutre && state.qSelected === 2))) cls += ' validated';
+    if(state.qAutreVerdict === 'ko' && state.qSelected === idx) cls += ' ko';
+    el.className = cls;
+    el.style.cursor = 'pointer';
+    el.title = 'Cliquer = réponse choisie par le joueur';
+    el.onclick = ()=>{ state.qSelected = idx; push(); renderQuestions(); };
+  };
+  setTile(t1, cur.p1 || 'Réponse 1', 0, false);
+  setTile(t2, cur.p2 || 'Réponse 2', 1, false);
+  setTile(tA, state.qAutreRevealed ? (cur.a || 'Réponse 3') : 'L\'AUTRE', 2, true);
+  const btnR = document.getElementById('btnAutreReveal');
+  const btnOk = document.getElementById('btnAutreOk'), btnKo = document.getElementById('btnAutreKo');
+  if(btnR){
+    btnR.disabled = state.qAutreRevealed;
+    btnR.textContent = state.qAutreRevealed ? '🔓 Réponse révélée' : '🔓 Révéler L\'AUTRE';
+  }
+  if(btnOk){
+    btnOk.disabled = state.qAutreVerdict === 'ok';
+    btnOk.className = 'small' + (state.qAutreVerdict === 'ok' ? '' : ' primary');
+    btnOk.textContent = state.qAutreVerdict === 'ok' ? '✔️ Bonne réponse confirmée' : '✅ Bonne réponse';
+  }
+  if(btnKo){
+    btnKo.disabled = state.qAutreVerdict === 'ko';
+    btnKo.className = 'small' + (state.qAutreVerdict === 'ko' ? ' danger' : '');
+    btnKo.textContent = state.qAutreVerdict === 'ko' ? '✗ Mauvaise réponse confirmée' : '✗ Mauvaise réponse';
+  }
 }
 
-/* ---- Mini-jeux ---- */
+/* ---- Mini-jeux (inchangé) ---- */
 function renderMg(){
   const bank = document.getElementById('mgBank');
   bank.innerHTML = '';
@@ -322,11 +404,11 @@ function sendMgToScreen(i){
   const m = state.mgBank[i]; if(!m) return;
   state.mgTitle = m.title || 'Mini-jeu ' + (i+1);
   state.mgAnswers = m.answers.map(a=>({text:a.text, isFalse:a.isFalse, revealed:false, verdict:null}));
-  state.mgActive = true; state.duelVisible = false; state.showQ = false;
+  state.mgActive = true; state.duelVisible = false; state.showQ = false; state.provocVisible = false;
   push();
 }
 
-/* ---- Duel ---- */
+/* ---- Duel final ---- */
 function renderDuel(){
   const mk = (key, elId) => {
     const r = Math.max(0, state[key]||0);
@@ -348,24 +430,62 @@ function renderDuel(){
     : 'Chronos en pause.';
 }
 
+/* ---- Duel de provocation ---- */
+function renderProvoc(){
+  document.getElementById('lblProvocChallenger').textContent = (state.players[state.provocChallenger]||{}).name || 'En danger';
+  document.getElementById('lblProvocTarget').textContent = (state.players[state.provocTarget]||{}).name || 'Provoqué';
+  const r = Math.max(0, state.provocRemaining||0);
+  const el = document.getElementById('clockProvoc');
+  el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
+  el.className = 'duelclock' + (state.provocRunning ? (r<=10 ? ' low' : ' run') : ' idle');
+  const d = document.getElementById('inpDurProvoc');
+  if(document.activeElement !== d) d.value = state.provocDuration;
+  document.getElementById('btnProvocShow').textContent = state.provocVisible ? '🙈 Retirer de l\'écran' : '📺 Écran';
+}
+
 /* ==================== ÉVÉNEMENTS ==================== */
 document.getElementById('btnAddQ').onclick = ()=>{
   const q = document.getElementById('inpQ').value.trim(), a = document.getElementById('inpA').value.trim();
   if(!q) return alert('Écris une question.');
-  state.questions.push({q,a}); state.qIndex = state.questions.length-1; push(); renderQuestions();
+  state.questions.push({q, a, p1: document.getElementById('inpP1').value.trim(), p2: document.getElementById('inpP2').value.trim()});
+  state.qIndex = state.questions.length-1; push(); renderQuestions();
 };
 document.getElementById('btnUpdateQ').onclick = ()=>{
   const cur = state.questions[state.qIndex]; if(!cur) return;
-  cur.q = document.getElementById('inpQ').value; cur.a = document.getElementById('inpA').value; push(); renderQuestions();
+  cur.q  = document.getElementById('inpQ').value;
+  cur.a  = document.getElementById('inpA').value;
+  cur.p1 = document.getElementById('inpP1').value;
+  cur.p2 = document.getElementById('inpP2').value;
+  push(); renderQuestions();
 };
-document.getElementById('btnPrevQ').onclick = ()=>{ if(state.qIndex>0){ state.qIndex--; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); render(); } };
-document.getElementById('btnNextQ').onclick = ()=>{ if(state.qIndex < state.questions.length-1){ state.qIndex++; state.showA=false; state.showQ=true; state.mgActive=false; state.duelVisible=false; push(); render(); } };
-document.getElementById('btnShowQ').onclick = ()=>{ state.mgActive=false; state.duelVisible=false; state.showQ=true; push(); };
+document.getElementById('btnPrevQ').onclick = ()=>{
+  if(state.qIndex>0){
+    state.qIndex--; state.showA=false; state.showQ=true;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false;
+    state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
+    push(); render();
+  }
+};
+document.getElementById('btnNextQ').onclick = ()=>{
+  if(state.qIndex < state.questions.length-1){
+    state.qIndex++; state.showA=false; state.showQ=true;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false;
+    state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
+    push(); render();
+  }
+};
+document.getElementById('btnShowQ').onclick = ()=>{ state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.showQ=true; push(); };
 document.getElementById('btnShowA').onclick = ()=>{ state.showA = !state.showA; push(); };
 document.getElementById('btnDelQ').onclick = ()=>{
   if(state.questions.length<=1) return alert('Il faut garder au moins une question.');
   state.questions.splice(state.qIndex,1); state.qIndex = Math.max(0,state.qIndex-1); push(); renderQuestions();
 };
+
+/* ---- Mode « L'AUTRE » (questions) ---- */
+document.getElementById('btnAutreReveal').onclick = ()=>{ state.qAutreRevealed = true; push(); renderQuestions(); };
+document.getElementById('btnAutreOk').onclick = ()=>{ state.qAutreVerdict = 'ok'; push(); renderQuestions(); };
+document.getElementById('btnAutreKo').onclick = ()=>{ state.qAutreVerdict = 'ko'; push(); renderQuestions(); };
+document.getElementById('btnAutreReset').onclick  = ()=>{ state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null; push(); renderQuestions(); };
 
 document.getElementById('btnMgNew').onclick = ()=>{
   if(state.mgBank.length >= 5) return alert('Maximum 5 mini-jeux dans la banque.');
@@ -385,12 +505,13 @@ document.getElementById('btnMgShow').onclick = ()=>{
 };
 document.getElementById('btnMgHide').onclick = ()=>{ state.mgActive = false; push(); };
 
+/* ---- Duel final ---- */
 document.getElementById('btnDuelStart').onclick = ()=>{
   state.duelRedDuration = Math.max(5, +document.getElementById('inpDurRed').value || 45);
   state.duelOppDuration = Math.max(5, +document.getElementById('inpDurOpp').value || 45);
   state.duelRedRemaining = state.duelRedDuration;
   state.duelOppRemaining = state.duelOppDuration;
-  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false;
+  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false; state.provocVisible = false;
   push();
 };
 document.getElementById('btnDuelPause').onclick = ()=>{ state.duelRunning = !state.duelRunning; push(); renderDuel(); };
@@ -401,7 +522,7 @@ document.getElementById('btnDuelReset').onclick = ()=>{
 };
 document.getElementById('btnDuelShow').onclick = ()=>{
   state.duelVisible = !state.duelVisible;
-  if(state.duelVisible){ state.mgActive = false; state.showQ = false; }
+  if(state.duelVisible){ state.mgActive = false; state.showQ = false; state.provocVisible = false; }
   push();
 };
 // Choisit (ou change) le finaliste dont le chrono tourne : après une bonne réponse, passe à l'autre
@@ -430,6 +551,26 @@ document.querySelectorAll('button[data-dur]').forEach(b=>{
 document.getElementById('selRed').onchange = (e)=>{ state.duelRed = +e.target.value; push(); };
 document.getElementById('selOpp').onchange = (e)=>{ state.duelOpp = +e.target.value; push(); };
 
+/* ---- Duel de provocation ---- */
+document.getElementById('selProvocChallenger').onchange = (e)=>{ state.provocChallenger = +e.target.value; push(); };
+document.getElementById('selProvocTarget').onchange = (e)=>{ state.provocTarget = +e.target.value; push(); };
+document.getElementById('btnProvocStart').onclick = ()=>{
+  state.provocDuration = Math.max(5, +document.getElementById('inpDurProvoc').value || 30);
+  state.provocRemaining = state.provocDuration;
+  state.provocRunning = true; state.provocVisible = true;
+  state.mgActive = false; state.duelVisible = false; state.showQ = false;
+  push();
+};
+document.getElementById('btnProvocPause').onclick = ()=>{ state.provocRunning = !state.provocRunning; push(); renderProvoc(); };
+document.getElementById('btnProvocReset').onclick = ()=>{
+  state.provocRemaining = state.provocDuration; state.provocRunning = false; push(); renderProvoc();
+};
+document.getElementById('btnProvocShow').onclick = ()=>{
+  state.provocVisible = !state.provocVisible;
+  if(state.provocVisible){ state.mgActive = false; state.duelVisible = false; state.showQ = false; }
+  push();
+};
+
 document.getElementById('btnResetAll').onclick = ()=>{
   if(confirm('Remettre toute la partie à zéro ?')){ state = defaultState(); push(); render(); }
 };
@@ -448,12 +589,27 @@ render();
   </div>
 
   <div class="card">
-    <h2>❓ Questions</h2>
+    <h2>❓ Questions — avec « L'AUTRE »</h2>
     <input id="inpQ" placeholder="Question" />
-    <input id="inpA" placeholder="Réponse" style="margin-top:8px" />
+    <input id="inpA" placeholder="Réponse (cachée derrière L'AUTRE)" style="margin-top:8px" />
+    <div class="qgrid">
+      <div><input id="inpP1" placeholder="Réponse 1 (visible)" /></div>
+      <div><input id="inpP2" placeholder="Réponse 2 (visible, optionnelle)" /></div>
+    </div>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="btnAddQ">➕ Ajouter</button>
       <button id="btnUpdateQ">💾 Modifier l'actuelle</button>
+    </div>
+    <div class="qgrid">
+      <div><div id="tileP1" class="qtile">Réponse 1</div></div>
+      <div><div id="tileP2" class="qtile">Réponse 2</div></div>
+      <div><div id="tileAutre" class="qtile autre">Réponse 3 : L'AUTRE</div></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="small primary" id="btnAutreReveal">🔓 Révéler L'AUTRE</button>
+      <button class="small primary" id="btnAutreOk">✅ Bonne réponse</button>
+      <button class="small" id="btnAutreKo">✗ Mauvaise réponse</button>
+      <button class="small danger" id="btnAutreReset">⟲</button>
     </div>
     <div class="row" style="margin-top:10px">
       <button id="btnPrevQ">◀︎</button>
@@ -463,7 +619,7 @@ render();
       <button class="danger small" id="btnDelQ">🗑</button>
     </div>
     <div class="list" id="qlist"></div>
-    <div class="note">Clique sur une question de la liste pour la rendre courante, puis « Afficher » sur l'écran.</div>
+    <div class="note">Renseigne 1 ou 2 réponses visibles ; la réponse (champ « Réponse ») reste cachée derrière la tuile « Réponse 3 : L'AUTRE ». Déroulé : 1) à l'écran s'affichent les réponses visibles + « L'AUTRE », 2) clique sur la tuile choisie par le joueur (elle passe en surbrillance), 3) « 🔓 Révéler L'AUTRE » affiche la réponse cachée, 4) puis « ✅ Bonne réponse » ou « ✗ Mauvaise réponse » pour vérifier, 5) « ⟲ » remet à zéro. Changer de question réinitialise automatiquement.</div>
   </div>
 
   <div class="card" id="mgCard">
@@ -485,7 +641,36 @@ render();
   </div>
 
   <div class="card">
-    <h2>⚔️ Duel final — un chrono par finaliste</h2>
+    <h2>⚔️ Duel de provocation</h2>
+    <div class="duelrow">
+      <select id="selProvocChallenger"></select>
+      <span style="color:var(--dim)">provoque</span>
+      <select id="selProvocTarget"></select>
+    </div>
+    <div style="background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
+      <div style="display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-weight:700; font-size:.9rem; margin-bottom:4px;">
+        <span id="lblProvocChallenger" style="color:var(--rouge);">En danger</span>
+        <span style="color:var(--dim)">VS</span>
+        <span id="lblProvocTarget" style="color:var(--or);">Provoqué</span>
+      </div>
+      <div id="clockProvoc" class="duelclock idle">0:30</div>
+      <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
+        <input id="inpDurProvoc" type="number" value="30" min="5" max="300" />
+      </label>
+    </div>
+    <div class="timerbtns">
+      <button class="primary" id="btnProvocStart">▶︎ Lancer le duel</button>
+      <button id="btnProvocPause">⏸ Pause</button>
+      <button id="btnProvocReset">⟲ Reset</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="small danger" id="btnProvocShow">📺 Écran</button>
+    </div>
+    <div class="note">Le joueur en danger choisit qui il provoque. « ▶︎ Lancer » affiche le duel sur l'écran et démarre le chrono. À la fin du chrono (0:00), il s'arrête automatiquement : comparez les scores pour désigner l'éliminé.</div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 Duel final — un chrono par finaliste</h2>
     <div class="duelrow">
       <select id="selRed"></select>
       <span style="color:var(--dim)">défie</span>
@@ -548,4 +733,3 @@ render();
 
 </body>
 </html>
-
