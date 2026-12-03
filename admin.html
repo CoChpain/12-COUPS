@@ -162,6 +162,8 @@ function defaultState(){
     profileVisible: false, profileIdx: 0,
     // --- Jingle (vidéo d'intro) ---
     jingle: false,
+    // --- Écran noir (tout masquer sur la diffusion) ---
+    blackout: false,
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
     mgBank: [],
@@ -227,6 +229,7 @@ function normalize(s){
   out.duelOpp = Math.min(out.duelOpp, Math.max(0, out.players.length - 1));
   out.provocChallenger = Math.min(out.provocChallenger, Math.max(0, out.players.length - 1));
   out.provocTarget = Math.min(out.provocTarget, Math.max(0, out.players.length - 1));
+  out.blackout = !!out.blackout;
   // Quiz de provocation
   out.provocQuiz = (toArr(s.provocQuiz) || []).map(q => ({
     q: (q && q.q) || '',
@@ -278,14 +281,22 @@ setInterval(()=>{
 
 /* ==================== RENDU ==================== */
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
-function render(){ renderPlayers(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel(); }
-
-  /* ---- Jingle : vidéo plein écran sur la diffusion ---- */
+function render(){
+  // Jingle : vidéo plein écran sur la diffusion
   const bj = document.getElementById('btnJingle');
   if(bj){
     bj.textContent = state.jingle ? '⏹ Arrêter le jingle' : '🎵 Jingle';
     bj.className = state.jingle ? 'danger' : 'primary';
   }
+  // Écran noir
+  const bb = document.getElementById('btnBlack');
+  if(bb){
+    bb.textContent = state.blackout ? '💡 Rallumer l\'écran' : '⬛ Écran noir';
+    bb.className = state.blackout ? 'danger' : '';
+  }
+  renderPlayers(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel();
+}
+
 /* ---- Joueurs (avec photos) ---- */
 function buildSelects(){
   const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
@@ -350,7 +361,7 @@ function renderPlayers(){
       state.profileIdx = i;
       state.profileVisible = !state.profileVisible || state.profileIdx !== i;
       if(state.profileVisible){
-        state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.starVisible = false; state.jingle = false;
+        state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.starVisible = false; state.jingle = false; state.blackout = false;
       }
       push(); renderPlayers();
     };
@@ -369,7 +380,7 @@ function renderQuestions(){
     d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' proposition(s) + L\'AUTRE)</small>' : ''}</span>`;
     d.onclick = ()=>{
       state.qIndex = i; state.showQ = true; state.showA = false;
-      state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.starVisible = false;
+      state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.starVisible = false; state.blackout = false; state.jingle = false;
       state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null;
       push(); render();
     };
@@ -492,7 +503,7 @@ function sendMgToScreen(i){
   const m = state.mgBank[i]; if(!m) return;
   state.mgTitle = m.title || 'Mini-jeu ' + (i+1);
   state.mgAnswers = m.answers.map(a=>({text:a.text, isFalse:a.isFalse, revealed:false, verdict:null}));
-  state.mgActive = true; state.duelVisible = false; state.showQ = false; state.provocVisible = false; state.starVisible = false;
+  state.mgActive = true; state.duelVisible = false; state.showQ = false; state.provocVisible = false; state.starVisible = false; state.blackout = false; state.jingle = false;
   push();
 }
 
@@ -650,7 +661,7 @@ document.getElementById('btnUpdateQ').onclick = ()=>{
 document.getElementById('btnPrevQ').onclick = ()=>{
   if(state.qIndex>0){
     state.qIndex--; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
     state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
     push(); render();
   }
@@ -658,13 +669,13 @@ document.getElementById('btnPrevQ').onclick = ()=>{
 document.getElementById('btnNextQ').onclick = ()=>{
   if(state.qIndex < state.questions.length-1){
     state.qIndex++; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
     state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
     push(); render();
   }
 };
 document.getElementById('btnShowQ').onclick = ()=>{
-  state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
+  state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
   state.showQ = !state.showQ;
   push(); renderQuestions();
 };
@@ -704,7 +715,7 @@ document.getElementById('btnDuelStart').onclick = ()=>{
   state.duelOppDuration = Math.max(5, +document.getElementById('inpDurOpp').value || 45);
   state.duelRedRemaining = state.duelRedDuration;
   state.duelOppRemaining = state.duelOppDuration;
-  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false;
+  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false; state.blackout = false; state.jingle = false;
   push();
 };
 document.getElementById('btnDuelPause').onclick = ()=>{ state.duelRunning = !state.duelRunning; push(); renderDuel(); };
@@ -715,7 +726,7 @@ document.getElementById('btnDuelReset').onclick = ()=>{
 };
 document.getElementById('btnDuelShow').onclick = ()=>{
   state.duelVisible = !state.duelVisible;
-  if(state.duelVisible){ state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false; }
+  if(state.duelVisible){ state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false; state.blackout = false; state.jingle = false; }
   push();
 };
 document.getElementById('btnActiveRed').onclick = ()=>{ state.duelActive = 'red'; state.duelRunning = true; push(); renderDuel(); };
@@ -738,26 +749,66 @@ document.querySelectorAll('button[data-dur]').forEach(b=>{
     push(); renderDuel();
   };
 });
-document.getElementById('selRed').onchange = (e)=>{ state.duelRed = +e.target.value; push(); };
-document.getElementById('selOpp').onchange = (e)=>{ state.duelOpp = +e.target.value; push(); };
+document.getElementById('selRed').onchange = (e)=>{
+  state.duelRed = +e.target.value;
+  // Les deux finalistes doivent être différents
+  if(state.duelRed === state.duelOpp){
+    state.duelOpp = (state.duelRed + 1) % state.players.length;
+  }
+  push(); buildSelects(); renderDuel();
+};
+document.getElementById('selOpp').onchange = (e)=>{
+  state.duelOpp = +e.target.value;
+  if(state.duelOpp === state.duelRed){
+    state.duelRed = (state.duelOpp + 1) % state.players.length;
+  }
+  push(); buildSelects(); renderDuel();
+};
 
 /* ---- Duel de provocation ---- */
-document.getElementById('selProvocChallenger').onchange = (e)=>{ state.provocChallenger = +e.target.value; push(); };
-document.getElementById('selProvocTarget').onchange = (e)=>{ state.provocTarget = +e.target.value; push(); };
+document.getElementById('selProvocChallenger').onchange = (e)=>{
+  state.provocChallenger = +e.target.value;
+  if(state.provocChallenger === state.provocTarget){
+    state.provocTarget = (state.provocChallenger + 1) % state.players.length;
+  }
+  push(); buildSelects(); renderProvoc();
+};
+document.getElementById('selProvocTarget').onchange = (e)=>{
+  state.provocTarget = +e.target.value;
+  if(state.provocTarget === state.provocChallenger){
+    state.provocChallenger = (state.provocTarget + 1) % state.players.length;
+  }
+  push(); buildSelects(); renderProvoc();
+};
 document.getElementById('btnProvocStart').onclick = ()=>{
   state.provocVisible = true;
-  state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false;
+  state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; state.blackout = false; state.jingle = false;
   push();
 };
 document.getElementById('btnProvocShow').onclick = ()=>{
   state.provocVisible = !state.provocVisible;
-  if(state.provocVisible){ state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; }
+  if(state.provocVisible){ state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; state.blackout = false; state.jingle = false; }
   push();
 };
 
 /* ---- Jingle ---- */
 document.getElementById('btnJingle').onclick = ()=>{
   state.jingle = !state.jingle;
+  if(state.jingle) state.blackout = false;
+  push(); render();
+};
+
+/* ---- Écran noir ---- */
+document.getElementById('btnBlack').onclick = ()=>{
+  state.blackout = !state.blackout;
+  if(state.blackout){
+    // Tout masquer sur l'écran de diffusion
+    state.jingle = false; state.mgActive = false; state.duelVisible = false;
+    state.provocVisible = false; state.showQ = false; state.showA = false; state.starVisible = false;
+    state.profileVisible = false; state.provocQuizOn = false;
+    state.duelRunning = false;
+    stopStarTimer(); state.starRunning = false;
+  }
   push(); render();
 };
 
@@ -777,7 +828,7 @@ document.getElementById('btnProvocQShow').onclick = ()=>{
   state.provocQuizIdx = editingProvocQ;
   state.provocQuizOn = !state.provocQuizOn;
   state.provocQuizReveal = false;
-  if(state.provocQuizOn){ state.provocVisible = true; state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; }
+  if(state.provocQuizOn){ state.provocVisible = true; state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; state.blackout = false; state.jingle = false; }
   push(); renderProvocQuiz();
 };
 document.getElementById('btnProvocQReveal').onclick = ()=>{ state.provocQuizReveal = !state.provocQuizReveal; push(); renderProvocQuiz(); };
@@ -818,7 +869,7 @@ document.getElementById('btnStarPlay').onclick = ()=>{
   }
   state.starRunning = true;
   state.starVisible = true;
-  state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false;
+  state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.blackout = false; state.jingle = false;
   push(); startStarTimer(); renderStar();
 };
 document.getElementById('btnStarPause').onclick = ()=>{
@@ -837,7 +888,7 @@ document.getElementById('btnStarReveal').onclick = ()=>{
 };
 document.getElementById('btnStarShow').onclick = ()=>{
   state.starVisible = !state.starVisible;
-  if(state.starVisible){ state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; }
+  if(state.starVisible){ state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.blackout = false; state.jingle = false; }
   push(); renderStar();
 };
 
@@ -856,8 +907,11 @@ render();
 
 <main>
   <div class="card" style="text-align:center;">
-    <button class="primary" id="btnJingle" style="font-size:1.05rem; padding:12px 22px;">🎵 Jingle</button>
-    <div class="note">Envoie la vidéo « video.html » de ton site GitHub en plein écran sur la diffusion (le fichier doit être dans le même dossier que la page Diffusion). Reclique pour arrêter.</div>
+    <div class="row">
+      <button class="primary" id="btnJingle" style="font-size:1.05rem; padding:12px 22px;">🎵 Jingle</button>
+      <button id="btnBlack" style="font-size:1.05rem; padding:12px 22px;">⬛ Écran noir</button>
+    </div>
+    <div class="note">« 🎵 Jingle » envoie la vidéo « video.html » de ton site GitHub en plein écran sur la diffusion (le fichier doit être dans le même dossier que la page Diffusion). Reclique pour arrêter. « ⬛ Écran noir » masque tout ce qui est affiché sur l'écran de diffusion (question, duel, mini-jeu, étoile, profil…) ; reclique pour rallumer.</div>
   </div>
 
   <div class="card">
