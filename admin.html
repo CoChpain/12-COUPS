@@ -26,7 +26,9 @@
   .row > *{flex:1 1 auto;}
   .note{color:var(--dim); font-size:.78rem; margin-top:8px;}
   .prow{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
-  .prow input{flex:2 1 120px;}
+  .prow input[type=text]{flex:2 1 120px;}
+  .pphoto{width:52px; height:52px; border-radius:50%; overflow:hidden; background:var(--panel2); border:2px dashed var(--line); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto; font-size:1.2rem;}
+  .pphoto img{width:100%; height:100%; object-fit:cover;}
   .prow .stbtns{display:flex; gap:5px; flex:0 0 auto;}
   .stbtns button{padding:10px 12px; font-weight:700;}
   .stbtns .b-err.on{background:var(--orange); color:#221400;}
@@ -57,11 +59,19 @@
   .qgrid{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
   .qgrid > div{flex:1; min-width:150px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center;}
   .qtile{font-weight:700; font-size:.95rem; min-height:44px; display:flex; align-items:center; justify-content:center;}
-  .qtile.autre{color:var(--or);}
   .qtile.revealed{color:var(--vert);}
   .qtile.selected{border-color:var(--or); color:var(--or); box-shadow:0 0 18px rgba(251,191,36,.35);}
   .qtile.validated{background:#14532d; border-radius:8px; color:#fff;}
   .qtile.ko{background:#7f1d1d; border-radius:8px; color:#fff; text-decoration:line-through;}
+  /* Quiz de provocation (4 propositions avec images) */
+  .popt{display:flex; flex-direction:column; gap:6px;}
+  .popt .pimg{height:70px; border-radius:8px; background:#05070f; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:.75rem; cursor:pointer; overflow:hidden;}
+  .popt .pimg img{width:100%; height:100%; object-fit:cover;}
+  .popt label{display:flex; align-items:center; gap:4px; font-size:.75rem; color:var(--dim);}
+  /* Étoile mystère */
+  .starstatus{display:flex; justify-content:space-between; gap:10px; margin-top:8px; font-size:.85rem; color:var(--dim);}
+  .track{height:9px; background:#0d1420; border-radius:20px; overflow:hidden; margin-top:6px;}
+  #starProgress{width:0%; height:100%; background:linear-gradient(90deg,#fbbf24,#f59e0b); transition:width .15s linear;}
 </style>
 </head>
 <body>
@@ -97,7 +107,6 @@ function explainError(e){
   return 'Erreur Firebase [' + (code || 'inconnu') + '] : ' + ((e && e.message) || e);
 }
 
-// État de la connexion Firebase en temps réel
 db.ref('.info/connected').on('value', snap => {
   if(snap.val() === false){
     if(!banner.classList.contains('hidden')) showBanner('⚠️ Hors ligne : reconnexion à Firebase en cours…', 'warn');
@@ -107,17 +116,38 @@ db.ref('.info/connected').on('value', snap => {
   }
 });
 
+/* ==================== OUTILS IMAGES ==================== */
+// Redimensionne une image choisie et renvoie un data URL (pour Firebase)
+function fileToDataUrl(file, maxSide, quality, cb){
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    const scale = Math.min(maxSide / Math.max(img.width, img.height), 1);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    cb(c.toDataURL('image/jpeg', quality));
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); alert("Impossible de lire cette image."); };
+  img.src = url;
+}
+
 /* ==================== ÉTAT ==================== */
 function defaultMgAnswers(){
   return Array.from({length:10},()=>({text:'',isFalse:false,revealed:false,verdict:null}));
 }
+function blankProvocQ(){
+  return {q:'', options:[{text:'',img:''},{text:'',img:''},{text:'',img:''},{text:'',img:''}], correct:0};
+}
 function defaultState(){
   return {
     players: [
-      {name:'Joueur 1', color:'vert'},
-      {name:'Joueur 2', color:'vert'},
-      {name:'Joueur 3', color:'vert'},
-      {name:'Joueur 4', color:'vert'},
+      {name:'Joueur 1', color:'vert', photo:''},
+      {name:'Joueur 2', color:'vert', photo:''},
+      {name:'Joueur 3', color:'vert', photo:''},
+      {name:'Joueur 4', color:'vert', photo:''},
     ],
     questions: [
       {q:'Quelle est la capitale de l\'Australie ?', a:'Canberra', p1:'', p2:''},
@@ -125,10 +155,7 @@ function defaultState(){
       {q:'Quel gaz respirons-nous principalement ?', a:'Le dioxygène (oxygène)', p1:'', p2:''},
     ],
     qIndex: 0, showQ: true, showA: false,
-    // --- Mode « L'AUTRE » (questions) ---
-    qSelected: -1,           // réponse choisie par le joueur (0 = Réponse 1, 1 = Réponse 2, 2 = L'AUTRE)
-    qAutreRevealed: false,   // la réponse cachée sous L'AUTRE est révélée
-    qAutreVerdict: null,     // 'ok' ou 'ko' après vérification
+    qSelected: -1, qAutreRevealed: false, qAutreVerdict: null,
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
     mgBank: [],
@@ -138,21 +165,28 @@ function defaultState(){
     duelActive: 'red', duelRunning: false, duelVisible: false,
     // --- Duel de provocation ---
     provocChallenger: 0, provocTarget: 1,
-    provocDuration: 30, provocRemaining: 30,
-    provocRunning: false, provocVisible: false,
+    provocVisible: false,
+    // --- Quiz du duel de provocation (4 propositions avec images) ---
+    provocQuiz: [], provocQuizIdx: 0,
+    provocQuizOn: false, provocQuizReveal: false,
+    // --- Étoile mystère (finale) ---
+    starImg: '', starGrid: 10, starDuration: 60,
+    starOrder: [], starRevealed: 0,
+    starRunning: false, starVisible: false,
   };
 }
 let state = defaultState();
 let editingMg = 0;
+let editingProvocQ = 0;
+let starTimer = null;
 
-// Normalise un état Firebase (listes parfois stockées en objets, champs manquants)
 function normalize(s){
   const d = defaultState();
   const out = Object.assign({}, d, s);
   const toArr = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : null);
   let players = toArr(s.players);
   out.players = (players && players.length ? players : d.players).map(p => ({
-    name: (p && p.name) || 'Joueur', color: (p && p.color) || 'vert'
+    name: (p && p.name) || 'Joueur', color: (p && p.color) || 'vert', photo: (p && p.photo) || ''
   }));
   let questions = toArr(s.questions);
   out.questions = (questions && questions.length ? questions : d.questions).map(q => ({
@@ -176,18 +210,38 @@ function normalize(s){
     const a = mgA[i] || {};
     return {text: a.text || '', isFalse: !!a.isFalse, revealed: !!a.revealed, verdict: a.verdict || null};
   });
-  // Migration d'un ancien état : un seul chrono partagé pour les deux finalistes
   if(s.duelRedDuration === undefined && s.duelDuration !== undefined) out.duelRedDuration = +s.duelDuration || 45;
   if(s.duelOppDuration === undefined && s.duelDuration !== undefined) out.duelOppDuration = +s.duelDuration || 45;
   if(s.duelRedRemaining === undefined && s.duelRemaining !== undefined) out.duelRedRemaining = +s.duelRemaining || 45;
   if(s.duelOppRemaining === undefined && s.duelRemaining !== undefined) out.duelOppRemaining = +s.duelRemaining || 45;
   ['duelRed','duelOpp','provocChallenger','provocTarget'].forEach(k => { out[k] = Math.max(0, +out[k] || d[k]); });
-  ['duelRedDuration','duelOppDuration','duelRedRemaining','duelOppRemaining','provocDuration','provocRemaining'].forEach(k => { out[k] = Math.max(1, +out[k] || 45); });
+  ['duelRedDuration','duelOppDuration','duelRedRemaining','duelOppRemaining'].forEach(k => { out[k] = Math.max(1, +out[k] || 45); });
   if(out.duelActive !== 'red' && out.duelActive !== 'opp') out.duelActive = 'red';
   out.duelRed = Math.min(out.duelRed, Math.max(0, out.players.length - 1));
   out.duelOpp = Math.min(out.duelOpp, Math.max(0, out.players.length - 1));
   out.provocChallenger = Math.min(out.provocChallenger, Math.max(0, out.players.length - 1));
   out.provocTarget = Math.min(out.provocTarget, Math.max(0, out.players.length - 1));
+  // Quiz de provocation
+  out.provocQuiz = (toArr(s.provocQuiz) || []).map(q => ({
+    q: (q && q.q) || '',
+    options: Array.from({length:4},(_,i)=>{
+      const list = toArr(q && q.options) || [];
+      const o = list[i] || {};
+      return {text: o.text || '', img: o.img || ''};
+    }),
+    correct: Math.min(3, Math.max(0, +q.correct || 0))
+  }));
+  out.provocQuizIdx = Math.min(Math.max(0, +out.provocQuizIdx || 0), Math.max(0, out.provocQuiz.length - 1));
+  out.provocQuizOn = !!out.provocQuizOn;
+  out.provocQuizReveal = !!out.provocQuizReveal;
+  // Étoile mystère
+  out.starImg = out.starImg || '';
+  out.starGrid = Math.min(30, Math.max(2, +out.starGrid || 10));
+  out.starDuration = Math.min(3600, Math.max(1, +out.starDuration || 60));
+  out.starOrder = (toArr(s.starOrder) || []).map(Number).filter(n => Number.isFinite(n));
+  out.starRevealed = Math.max(0, +out.starRevealed || 0);
+  out.starRunning = !!out.starRunning;
+  out.starVisible = !!out.starVisible;
   return out;
 }
 
@@ -196,15 +250,14 @@ stateRef.once('value').then(snap=>{
   const s = snap.val();
   if(s) state = normalize(s);
   render();
-  if(!s) push();   // n'écrit qu'au tout premier lancement (état vide)
+  if(!s) push();
 }).catch(e=>{
   showBanner('Connexion Firebase impossible. ' + explainError(e), '');
 });
 const push = ()=> stateRef.set(state).then(()=>{ if(!banner.classList.contains('warn')) banner.className='hidden'; })
   .catch(e=>{ showBanner(explainError(e), ''); });
 
-/* ==================== CHRONOS (duel final + provocation) ==================== */
-// Duel final : seul le chrono du finaliste actif est décompté
+/* ==================== CHRONOS ==================== */
 setInterval(()=>{
   if(state.duelRunning){
     const key = state.duelActive === 'opp' ? 'duelOppRemaining' : 'duelRedRemaining';
@@ -215,21 +268,31 @@ setInterval(()=>{
     stateRef.update(upd).catch(e=>{ showBanner(explainError(e), ''); });
     renderDuel();
   }
-  // Provocation
-  if(state.provocRunning){
-    state.provocRemaining = Math.max(0, (state.provocRemaining||0) - 1);
-    if(state.provocRemaining === 0) state.provocRunning = false;
-    stateRef.update({provocRunning: state.provocRunning, provocRemaining: state.provocRemaining})
-      .catch(e=>{ showBanner(explainError(e), ''); });
-    renderProvoc();
-  }
 }, 1000);
 
 /* ==================== RENDU ==================== */
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
-function render(){ renderPlayers(); renderQuestions(); renderMg(); renderDuel(); renderProvoc(); }
+function render(){ renderPlayers(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel(); }
 
-/* ---- Joueurs ---- */
+/* ---- Joueurs (avec photos) ---- */
+function buildSelects(){
+  const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
+  sr.innerHTML=''; so.innerHTML='';
+  state.players.forEach((p,i)=>{
+    sr.add(new Option(p.name + (p.color==='rouge'?' 🔴':''), String(i)));
+    so.add(new Option(p.name, String(i)));
+  });
+  sr.value = String(Math.min(state.duelRed, state.players.length-1));
+  so.value = String(Math.min(state.duelOpp, state.players.length-1));
+  const sc = document.getElementById('selProvocChallenger'), st = document.getElementById('selProvocTarget');
+  sc.innerHTML=''; st.innerHTML='';
+  state.players.forEach((p,i)=>{
+    sc.add(new Option(p.name + (p.color!=='vert' ? ' ⚠️' : ''), String(i)));
+    st.add(new Option(p.name, String(i)));
+  });
+  sc.value = String(Math.min(state.provocChallenger, state.players.length-1));
+  st.value = String(Math.min(state.provocTarget, state.players.length-1));
+}
 function renderPlayers(){
   const ap = document.getElementById('adminPlayers');
   ap.innerHTML = '';
@@ -238,39 +301,40 @@ function renderPlayers(){
     row.className = 'prow';
     const nb = p.color==='vert' ? 0 : p.color==='orange' ? 1 : 2;
     row.innerHTML = `
-      <input value="${esc(p.name)}" data-pn="${i}" />
+      <label class="pphoto" title="Choisir une photo de profil">
+        <input type="file" accept="image/*" data-photo="${i}" style="display:none" />
+        ${p.photo ? `<img src="${p.photo}" alt="" />` : '📷'}
+      </label>
+      <input type="text" value="${esc(p.name)}" data-pn="${i}" />
       <div class="stbtns">
         <button class="b-err ${nb===1?'on':nb===2?'on2':''}" data-err="${i}" title="Signaler une erreur">❌ Erreur (${nb})</button>
         <button class="b-ok" data-ok="${i}" title="Remettre à zéro">✅</button>
       </div>`;
     ap.appendChild(row);
-    row.querySelector('input').oninput = (e)=>{ state.players[i].name = e.target.value; push(); };
+    row.querySelector('input[data-photo]').onchange = (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(!f) return;
+      fileToDataUrl(f, 300, 0.8, (dataUrl)=>{
+        state.players[i].photo = dataUrl;
+        push(); renderPlayers();
+      });
+    };
+    row.querySelector('input[data-pn]').oninput = (e)=>{
+      state.players[i].name = e.target.value;
+      push();
+      buildSelects();
+      renderDuel(); renderProvoc();
+    };
     row.querySelector('.b-err').onclick = ()=>{
       state.players[i].color = state.players[i].color==='vert' ? 'orange' : 'rouge';
-      push(); renderPlayers();
+      push(); buildSelects(); renderPlayers();
     };
-    row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); renderPlayers(); };
+    row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); buildSelects(); renderPlayers(); };
   });
-  const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
-  sr.innerHTML=''; so.innerHTML='';
-  state.players.forEach((p,i)=>{
-    sr.add(new Option(p.name + (p.color==='rouge'?' 🔴':''), String(i)));
-    so.add(new Option(p.name, String(i)));
-  });
-  sr.value = String(state.duelRed);
-  so.value = String(state.duelOpp);
-  // Selects de la provocation
-  const sc = document.getElementById('selProvocChallenger'), st = document.getElementById('selProvocTarget');
-  sc.innerHTML=''; st.innerHTML='';
-  state.players.forEach((p,i)=>{
-    sc.add(new Option(p.name + (p.color!=='vert' ? ' ⚠️' : ''), String(i)));
-    st.add(new Option(p.name, String(i)));
-  });
-  sc.value = String(state.provocChallenger);
-  st.value = String(state.provocTarget);
+  buildSelects();
 }
 
-/* ---- Questions (avec L'AUTRE) ---- */
+/* ---- Questions (avec L'AUTRE, en blanc) ---- */
 function renderQuestions(){
   const ql = document.getElementById('qlist');
   ql.innerHTML = '';
@@ -281,7 +345,7 @@ function renderQuestions(){
     d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' proposition(s) + L\'AUTRE)</small>' : ''}</span>`;
     d.onclick = ()=>{
       state.qIndex = i; state.showQ = true; state.showA = false;
-      state.mgActive = false; state.duelVisible = false; state.provocVisible = false;
+      state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.starVisible = false;
       state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null;
       push(); render();
     };
@@ -293,24 +357,22 @@ function renderQuestions(){
   if(cur && document.activeElement!==iq && document.activeElement!==ia && document.activeElement!==ip1 && document.activeElement!==ip2){
     iq.value = cur.q || ''; ia.value = cur.a || ''; ip1.value = cur.p1 || ''; ip2.value = cur.p2 || '';
   }
-  // Aperçu + sélection de la réponse du joueur + boutons L'AUTRE
   const t1 = document.getElementById('tileP1'), t2 = document.getElementById('tileP2'), tA = document.getElementById('tileAutre');
-  const setTile = (el, text, idx, isAutre) => {
+  const setTile = (el, text, idx) => {
     if(!el) return;
     el.textContent = text;
     let cls = 'qtile';
-    if(isAutre) cls += ' autre';
     if(state.qSelected === idx && state.qAutreVerdict !== 'ko') cls += ' selected';
-    if(state.qAutreVerdict === 'ok' && (state.qSelected === idx || (isAutre && state.qSelected === 2))) cls += ' validated';
+    if(state.qAutreVerdict === 'ok' && state.qSelected === idx) cls += ' validated';
     if(state.qAutreVerdict === 'ko' && state.qSelected === idx) cls += ' ko';
     el.className = cls;
     el.style.cursor = 'pointer';
     el.title = 'Cliquer = réponse choisie par le joueur';
     el.onclick = ()=>{ state.qSelected = idx; push(); renderQuestions(); };
   };
-  setTile(t1, cur.p1 || 'Réponse 1', 0, false);
-  setTile(t2, cur.p2 || 'Réponse 2', 1, false);
-  setTile(tA, state.qAutreRevealed ? (cur.a || 'Réponse 3') : 'L\'AUTRE', 2, true);
+  setTile(t1, cur.p1 || 'Réponse 1', 0);
+  setTile(t2, cur.p2 || 'Réponse 2', 1);
+  setTile(tA, state.qAutreRevealed ? (cur.a || 'Réponse 3') : 'L\'AUTRE', 2);
   const btnR = document.getElementById('btnAutreReveal');
   const btnOk = document.getElementById('btnAutreOk'), btnKo = document.getElementById('btnAutreKo');
   if(btnR){
@@ -327,6 +389,8 @@ function renderQuestions(){
     btnKo.className = 'small' + (state.qAutreVerdict === 'ko' ? ' danger' : '');
     btnKo.textContent = state.qAutreVerdict === 'ko' ? '✗ Mauvaise réponse confirmée' : '✗ Mauvaise réponse';
   }
+  const bShowQ = document.getElementById('btnShowQ');
+  if(bShowQ) bShowQ.textContent = state.showQ ? '🙈 Masquer question' : '📺 Afficher question';
 }
 
 /* ---- Mini-jeux (inchangé) ---- */
@@ -404,7 +468,7 @@ function sendMgToScreen(i){
   const m = state.mgBank[i]; if(!m) return;
   state.mgTitle = m.title || 'Mini-jeu ' + (i+1);
   state.mgAnswers = m.answers.map(a=>({text:a.text, isFalse:a.isFalse, revealed:false, verdict:null}));
-  state.mgActive = true; state.duelVisible = false; state.showQ = false; state.provocVisible = false;
+  state.mgActive = true; state.duelVisible = false; state.showQ = false; state.provocVisible = false; state.starVisible = false;
   push();
 }
 
@@ -430,17 +494,118 @@ function renderDuel(){
     : 'Chronos en pause.';
 }
 
-/* ---- Duel de provocation ---- */
+/* ---- Duel de provocation (chrono + quiz avec images) ---- */
 function renderProvoc(){
   document.getElementById('lblProvocChallenger').textContent = (state.players[state.provocChallenger]||{}).name || 'En danger';
   document.getElementById('lblProvocTarget').textContent = (state.players[state.provocTarget]||{}).name || 'Provoqué';
-  const r = Math.max(0, state.provocRemaining||0);
-  const el = document.getElementById('clockProvoc');
-  el.textContent = Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
-  el.className = 'duelclock' + (state.provocRunning ? (r<=10 ? ' low' : ' run') : ' idle');
-  const d = document.getElementById('inpDurProvoc');
-  if(document.activeElement !== d) d.value = state.provocDuration;
   document.getElementById('btnProvocShow').textContent = state.provocVisible ? '🙈 Retirer de l\'écran' : '📺 Écran';
+}
+
+function renderProvocQuiz(){
+  if(!state.provocQuiz[editingProvocQ]) editingProvocQ = 0;
+  if(!state.provocQuiz.length) state.provocQuiz.push(blankProvocQ());
+  const q = state.provocQuiz[editingProvocQ];
+
+  // Liste des questions
+  const list = document.getElementById('provocQList');
+  list.innerHTML = '';
+  state.provocQuiz.forEach((qq,i)=>{
+    const d = document.createElement('div');
+    d.className = 'item' + (i===editingProvocQ ? ' cur' : '');
+    const nbImg = qq.options.filter(o=>o.img).length;
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(qq.q || 'Question ' + (i+1))} <small style="color:var(--dim)">(${nbImg}/4 images)</small></span>
+      <button class="small" data-pqedit="${i}">✏️</button>
+      <button class="small danger" data-pqdel="${i}">🗑</button>`;
+    list.appendChild(d);
+  });
+  list.querySelectorAll('button[data-pqedit]').forEach(b=> b.onclick = ()=>{ editingProvocQ = +b.dataset.pqedit; state.provocQuizIdx = editingProvocQ; push(); renderProvocQuiz(); });
+  list.querySelectorAll('button[data-pqdel]').forEach(b=> b.onclick = ()=>{
+    if(state.provocQuiz.length<=1) return alert('Il faut garder au moins une question.');
+    if(confirm('Supprimer cette question ?')){ state.provocQuiz.splice(+b.dataset.pqdel,1); editingProvocQ = 0; state.provocQuizIdx = 0; push(); renderProvocQuiz(); }
+  });
+
+  // Éditeur : question + 4 propositions (texte + image + bonne réponse)
+  const iq = document.getElementById('inpProvocQ');
+  if(document.activeElement !== iq) iq.value = q.q;
+  const grid = document.getElementById('provocOpts');
+  grid.innerHTML = '';
+  q.options.forEach((o,i)=>{
+    const box = document.createElement('div');
+    box.className = 'popt';
+    box.innerHTML = `
+      <div class="pimg" data-pqi="${i}" title="Choisir une image">${o.img ? `<img src="${o.img}" />` : '📷 Image ' + (i+1)}</div>
+      <input type="text" data-pqt="${i}" placeholder="Proposition ${i+1}" value="${esc(o.text)}" />
+      <label><input type="radio" name="pqcorrect" data-pqc="${i}" /> bonne réponse</label>`;
+    grid.appendChild(box);
+  });
+  grid.querySelectorAll('.pimg').forEach(el=>{
+    el.onclick = ()=>{
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = ()=>{
+        const f = inp.files && inp.files[0];
+        if(!f) return;
+        fileToDataUrl(f, 400, 0.8, (dataUrl)=>{
+          state.provocQuiz[editingProvocQ].options[+el.dataset.pqi].img = dataUrl;
+          push(); renderProvocQuiz();
+        });
+      };
+      inp.click();
+    };
+  });
+  grid.querySelectorAll('input[data-pqt]').forEach(inp=>{
+    inp.oninput = ()=>{ state.provocQuiz[editingProvocQ].options[+inp.dataset.pqt].text = inp.value; push(); };
+  });
+  grid.querySelectorAll('input[data-pqc]').forEach(r=>{
+    r.checked = +r.dataset.pqc === q.correct;
+    r.onchange = ()=>{ state.provocQuiz[editingProvocQ].correct = +r.dataset.pqc; push(); };
+  });
+
+  document.getElementById('btnProvocQShow').textContent = state.provocQuizOn ? '🙈 Retirer de l\'écran' : '📺 Afficher sur l\'écran';
+  const bR = document.getElementById('btnProvocQReveal');
+  bR.textContent = state.provocQuizReveal ? '✔️ Réponse révélée' : '✅ Révéler la bonne réponse';
+  bR.className = 'small' + (state.provocQuizReveal ? '' : ' primary');
+}
+
+/* ---- Étoile mystère ---- */
+function starTotal(){ return state.starGrid * state.starGrid; }
+function shuffleArr(a){
+  for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
+  return a;
+}
+function stopStarTimer(){
+  if(starTimer){ clearInterval(starTimer); starTimer = null; }
+}
+function startStarTimer(){
+  stopStarTimer();
+  if(!state.starRunning) return;
+  const total = starTotal();
+  const interval = Math.max(50, (state.starDuration * 1000) / total);
+  starTimer = setInterval(()=>{
+    if(!state.starRunning){ stopStarTimer(); return; }
+    state.starRevealed = Math.min(total, state.starRevealed + 1);
+    if(state.starRevealed >= total) state.starRunning = false;
+    stateRef.update({starRevealed: state.starRevealed, starRunning: state.starRunning})
+      .catch(e=>{ showBanner(explainError(e), ''); });
+    if(!state.starRunning) stopStarTimer();
+    renderStar();
+  }, interval);
+}
+function renderStar(){
+  document.getElementById('starGridInp').value = state.starGrid;
+  document.getElementById('starDurInp').value = state.starDuration;
+  const thumb = document.getElementById('starThumb');
+  thumb.innerHTML = state.starImg ? `<img src="${state.starImg}" style="max-width:100%; max-height:150px; border-radius:8px;" />` : '<span style="color:var(--dim); font-size:.8rem;">Aucune image</span>';
+  const total = starTotal();
+  document.getElementById('starCounter').textContent = state.starImg
+    ? `${state.starRevealed} / ${total} cases révélées`
+    : 'Choisis une image pour commencer.';
+  document.getElementById('starProgress').style.width = total ? `${(state.starRevealed/total)*100}%` : '0%';
+  document.getElementById('btnStarPlay').disabled = !state.starImg || state.starRunning || state.starRevealed >= total;
+  document.getElementById('btnStarPause').disabled = !state.starRunning;
+  document.getElementById('btnStarReveal').disabled = !state.starImg || state.starRevealed >= total;
+  document.getElementById('btnStarShow').textContent = state.starVisible ? '🙈 Retirer de l\'écran' : '📺 Écran';
+  document.getElementById('btnStarPlay').textContent = state.starRunning ? '⏸ Pause' : '▶︎ Lecture';
 }
 
 /* ==================== ÉVÉNEMENTS ==================== */
@@ -461,7 +626,7 @@ document.getElementById('btnUpdateQ').onclick = ()=>{
 document.getElementById('btnPrevQ').onclick = ()=>{
   if(state.qIndex>0){
     state.qIndex--; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
     state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
     push(); render();
   }
@@ -469,19 +634,23 @@ document.getElementById('btnPrevQ').onclick = ()=>{
 document.getElementById('btnNextQ').onclick = ()=>{
   if(state.qIndex < state.questions.length-1){
     state.qIndex++; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false;
+    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
     state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
     push(); render();
   }
 };
-document.getElementById('btnShowQ').onclick = ()=>{ state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.showQ=true; push(); };
+document.getElementById('btnShowQ').onclick = ()=>{
+  state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false;
+  state.showQ = !state.showQ;
+  push(); renderQuestions();
+};
 document.getElementById('btnShowA').onclick = ()=>{ state.showA = !state.showA; push(); };
 document.getElementById('btnDelQ').onclick = ()=>{
   if(state.questions.length<=1) return alert('Il faut garder au moins une question.');
   state.questions.splice(state.qIndex,1); state.qIndex = Math.max(0,state.qIndex-1); push(); renderQuestions();
 };
 
-/* ---- Mode « L'AUTRE » (questions) ---- */
+/* ---- Mode « L'AUTRE » ---- */
 document.getElementById('btnAutreReveal').onclick = ()=>{ state.qAutreRevealed = true; push(); renderQuestions(); };
 document.getElementById('btnAutreOk').onclick = ()=>{ state.qAutreVerdict = 'ok'; push(); renderQuestions(); };
 document.getElementById('btnAutreKo').onclick = ()=>{ state.qAutreVerdict = 'ko'; push(); renderQuestions(); };
@@ -511,7 +680,7 @@ document.getElementById('btnDuelStart').onclick = ()=>{
   state.duelOppDuration = Math.max(5, +document.getElementById('inpDurOpp').value || 45);
   state.duelRedRemaining = state.duelRedDuration;
   state.duelOppRemaining = state.duelOppDuration;
-  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false; state.provocVisible = false;
+  state.duelRunning = true; state.duelVisible = true; state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false;
   push();
 };
 document.getElementById('btnDuelPause').onclick = ()=>{ state.duelRunning = !state.duelRunning; push(); renderDuel(); };
@@ -522,10 +691,9 @@ document.getElementById('btnDuelReset').onclick = ()=>{
 };
 document.getElementById('btnDuelShow').onclick = ()=>{
   state.duelVisible = !state.duelVisible;
-  if(state.duelVisible){ state.mgActive = false; state.showQ = false; state.provocVisible = false; }
+  if(state.duelVisible){ state.mgActive = false; state.showQ = false; state.provocVisible = false; state.starVisible = false; }
   push();
 };
-// Choisit (ou change) le finaliste dont le chrono tourne : après une bonne réponse, passe à l'autre
 document.getElementById('btnActiveRed').onclick = ()=>{ state.duelActive = 'red'; state.duelRunning = true; push(); renderDuel(); };
 document.getElementById('btnActiveOpp').onclick = ()=>{ state.duelActive = 'opp'; state.duelRunning = true; push(); renderDuel(); };
 document.getElementById('btnDuelPass').onclick = ()=>{
@@ -534,14 +702,12 @@ document.getElementById('btnDuelPass').onclick = ()=>{
 };
 document.getElementById('btnDuelSwap').onclick = ()=>{
   const t = state.duelRed; state.duelRed = state.duelOpp; state.duelOpp = t;
-  // Les temps restent attachés à leur propriétaire : on échange aussi les chronos
   const rk = state.duelRedRemaining; state.duelRedRemaining = state.duelOppRemaining; state.duelOppRemaining = rk;
   const rd = state.duelRedDuration; state.duelRedDuration = state.duelOppDuration; state.duelOppDuration = rd;
-  push(); renderPlayers();
+  push(); buildSelects(); renderDuel();
 };
 document.querySelectorAll('button[data-dur]').forEach(b=>{
   b.onclick = ()=>{
-    // Applique la durée au finaliste actif uniquement
     const key = state.duelActive === 'opp' ? 'Opp' : 'Red';
     state['duel'+key+'Duration'] = +b.dataset.dur;
     state['duel'+key+'Remaining'] = +b.dataset.dur;
@@ -555,24 +721,101 @@ document.getElementById('selOpp').onchange = (e)=>{ state.duelOpp = +e.target.va
 document.getElementById('selProvocChallenger').onchange = (e)=>{ state.provocChallenger = +e.target.value; push(); };
 document.getElementById('selProvocTarget').onchange = (e)=>{ state.provocTarget = +e.target.value; push(); };
 document.getElementById('btnProvocStart').onclick = ()=>{
-  state.provocDuration = Math.max(5, +document.getElementById('inpDurProvoc').value || 30);
-  state.provocRemaining = state.provocDuration;
-  state.provocRunning = true; state.provocVisible = true;
-  state.mgActive = false; state.duelVisible = false; state.showQ = false;
+  state.provocVisible = true;
+  state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false;
   push();
-};
-document.getElementById('btnProvocPause').onclick = ()=>{ state.provocRunning = !state.provocRunning; push(); renderProvoc(); };
-document.getElementById('btnProvocReset').onclick = ()=>{
-  state.provocRemaining = state.provocDuration; state.provocRunning = false; push(); renderProvoc();
 };
 document.getElementById('btnProvocShow').onclick = ()=>{
   state.provocVisible = !state.provocVisible;
-  if(state.provocVisible){ state.mgActive = false; state.duelVisible = false; state.showQ = false; }
+  if(state.provocVisible){ state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; }
   push();
 };
 
+/* ---- Quiz du duel de provocation ---- */
+document.getElementById('btnProvocQAdd').onclick = ()=>{
+  const q = document.getElementById('inpProvocQ').value.trim();
+  if(!q) return alert('Écris la question.');
+  state.provocQuiz.push({q, options: state.provocQuiz[editingProvocQ].options.map(o=>({text:o.text, img:o.img})), correct: state.provocQuiz[editingProvocQ].correct});
+  // Nouvelle question vierge pour la suivante
+  state.provocQuiz[editingProvocQ] = blankProvocQ();
+  document.getElementById('inpProvocQ').value = '';
+  editingProvocQ = state.provocQuiz.length - 1;
+  state.provocQuizIdx = editingProvocQ;
+  push(); renderProvocQuiz();
+};
+document.getElementById('btnProvocQShow').onclick = ()=>{
+  state.provocQuizIdx = editingProvocQ;
+  state.provocQuizOn = !state.provocQuizOn;
+  state.provocQuizReveal = false;
+  if(state.provocQuizOn){ state.provocVisible = true; state.mgActive = false; state.duelVisible = false; state.showQ = false; state.starVisible = false; }
+  push(); renderProvocQuiz();
+};
+document.getElementById('btnProvocQReveal').onclick = ()=>{ state.provocQuizReveal = !state.provocQuizReveal; push(); renderProvocQuiz(); };
+document.getElementById('btnProvocQNext').onclick = ()=>{
+  if(state.provocQuizIdx < state.provocQuiz.length - 1){
+    state.provocQuizIdx++; editingProvocQ = state.provocQuizIdx;
+    state.provocQuizReveal = false;
+    push(); renderProvocQuiz();
+  }
+};
+
+/* ---- Étoile mystère ---- */
+document.getElementById('starFile').onchange = (e)=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  fileToDataUrl(f, 900, 0.75, (dataUrl)=>{
+    state.starImg = dataUrl;
+    state.starOrder = shuffleArr(Array.from({length: starTotal()}, (_,i)=>i));
+    state.starRevealed = 0; state.starRunning = false;
+    stopStarTimer();
+    push(); renderStar();
+  });
+};
+document.getElementById('starGridInp').onchange = (e)=>{
+  state.starGrid = Math.min(30, Math.max(2, +e.target.value || 10));
+  state.starOrder = shuffleArr(Array.from({length: starTotal()}, (_,i)=>i));
+  state.starRevealed = 0; state.starRunning = false;
+  stopStarTimer();
+  push(); renderStar();
+};
+document.getElementById('starDurInp').onchange = (e)=>{
+  state.starDuration = Math.min(3600, Math.max(1, +e.target.value || 60));
+  push(); renderStar();
+};
+document.getElementById('btnStarPlay').onclick = ()=>{
+  if(state.starRevealed >= starTotal()){
+    state.starRevealed = 0;
+  }
+  state.starRunning = true;
+  state.starVisible = true;
+  state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false;
+  push(); startStarTimer(); renderStar();
+};
+document.getElementById('btnStarPause').onclick = ()=>{
+  state.starRunning = false;
+  stopStarTimer(); push(); renderStar();
+};
+document.getElementById('btnStarReset').onclick = ()=>{
+  state.starRevealed = 0; state.starRunning = false;
+  stopStarTimer(); push(); renderStar();
+};
+document.getElementById('btnStarReveal').onclick = ()=>{
+  state.starRunning = false;
+  stopStarTimer();
+  state.starRevealed = starTotal();
+  push(); renderStar();
+};
+document.getElementById('btnStarShow').onclick = ()=>{
+  state.starVisible = !state.starVisible;
+  if(state.starVisible){ state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; }
+  push(); renderStar();
+};
+
 document.getElementById('btnResetAll').onclick = ()=>{
-  if(confirm('Remettre toute la partie à zéro ?')){ state = defaultState(); push(); render(); }
+  if(confirm('Remettre toute la partie à zéro ?')){
+    stopStarTimer();
+    state = defaultState(); push(); render();
+  }
 };
 
 render();
@@ -583,9 +826,9 @@ render();
 
 <main>
   <div class="card">
-    <h2>👥 Joueurs &amp; erreurs</h2>
+    <h2>👥 Joueuses &amp; erreurs</h2>
     <div id="adminPlayers"></div>
-    <div class="note">« ❌ Erreur » fait évoluer automatiquement : 1er clic → 🟠 orange (1 erreur), 2e clic → 🔴 rouge (2 erreurs, duel obligatoire). « ✅ » remet le joueur au vert.</div>
+    <div class="note">Clique sur 📷 (ou sur la photo) pour choisir une photo de profil : elle est redimensionnée puis envoyée sur l'écran, notamment pour les duels en mode affrontement. « ❌ Erreur » : 1er clic → 🟠 orange (1 erreur), 2e clic → 🔴 rouge (2 erreurs, duel obligatoire). « ✅ » remet la joueuse au vert. Les noms saisis se mettent à jour automatiquement dans les duels.</div>
   </div>
 
   <div class="card">
@@ -603,7 +846,7 @@ render();
     <div class="qgrid">
       <div><div id="tileP1" class="qtile">Réponse 1</div></div>
       <div><div id="tileP2" class="qtile">Réponse 2</div></div>
-      <div><div id="tileAutre" class="qtile autre">Réponse 3 : L'AUTRE</div></div>
+      <div><div id="tileAutre" class="qtile">Réponse 3 : L'AUTRE</div></div>
     </div>
     <div class="row" style="margin-top:10px">
       <button class="small primary" id="btnAutreReveal">🔓 Révéler L'AUTRE</button>
@@ -619,7 +862,7 @@ render();
       <button class="danger small" id="btnDelQ">🗑</button>
     </div>
     <div class="list" id="qlist"></div>
-    <div class="note">Renseigne 1 ou 2 réponses visibles ; la réponse (champ « Réponse ») reste cachée derrière la tuile « Réponse 3 : L'AUTRE ». Déroulé : 1) à l'écran s'affichent les réponses visibles + « L'AUTRE », 2) clique sur la tuile choisie par le joueur (elle passe en surbrillance), 3) « 🔓 Révéler L'AUTRE » affiche la réponse cachée, 4) puis « ✅ Bonne réponse » ou « ✗ Mauvaise réponse » pour vérifier, 5) « ⟲ » remet à zéro. Changer de question réinitialise automatiquement.</div>
+    <div class="note">Renseigne 1 ou 2 réponses visibles ; la réponse (champ « Réponse ») reste cachée derrière la tuile « Réponse 3 : L'AUTRE ». Déroulé : 1) à l'écran s'affichent les réponses visibles + « L'AUTRE », 2) clique sur la tuile choisie par la joueuse, 3) « 🔓 Révéler L'AUTRE », 4) « ✅ » ou « ✗ » pour vérifier, 5) « ⟲ » remet à zéro. Le bouton « 📺 Afficher / 🙈 Masquer question » montre ou retire la question de l'écran.</div>
   </div>
 
   <div class="card" id="mgCard">
@@ -637,7 +880,7 @@ render();
     <div class="row" style="margin-top:10px" id="mgReveal"></div>
     <h2 style="margin-top:16px">📚 Banque de mini-jeux</h2>
     <div class="list" id="mgBank"></div>
-    <div class="note">Banque limitée à 5 mini-jeux de 10 réponses. Coche « fausse » devant LA mauvaise réponse. Sur l'écran, les 10 propositions sont toujours affichées ; les boutons 1-10 servent uniquement à colorer la réponse donnée (✓ vert = correcte, ✗ rouge barrée = la fausse).</div>
+    <div class="note">Banque limitée à 5 mini-jeux de 10 réponses. Coche « fausse » devant LA mauvaise réponse.</div>
   </div>
 
   <div class="card">
@@ -648,25 +891,31 @@ render();
       <select id="selProvocTarget"></select>
     </div>
     <div style="background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
-      <div style="display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-weight:700; font-size:.9rem; margin-bottom:4px;">
+      <div style="display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-weight:700; font-size:.9rem;">
         <span id="lblProvocChallenger" style="color:var(--rouge);">En danger</span>
-        <span style="color:var(--dim)">VS</span>
+        <span style="color:var(--dim)">provoque</span>
         <span id="lblProvocTarget" style="color:var(--or);">Provoqué</span>
       </div>
-      <div id="clockProvoc" class="duelclock idle">0:30</div>
-      <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
-        <input id="inpDurProvoc" type="number" value="30" min="5" max="300" />
-      </label>
-    </div>
-    <div class="timerbtns">
-      <button class="primary" id="btnProvocStart">▶︎ Lancer le duel</button>
-      <button id="btnProvocPause">⏸ Pause</button>
-      <button id="btnProvocReset">⟲ Reset</button>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="small danger" id="btnProvocShow">📺 Écran</button>
+      <button class="primary" id="btnProvocStart">📺 Lancer le duel</button>
+      <button class="small danger" id="btnProvocShow">🙈 Retirer de l'écran</button>
     </div>
-    <div class="note">Le joueur en danger choisit qui il provoque. « ▶︎ Lancer » affiche le duel sur l'écran et démarre le chrono. À la fin du chrono (0:00), il s'arrête automatiquement : comparez les scores pour désigner l'éliminé.</div>
+    <div class="note">Le duel s'affiche sur l'écran avec les photos des deux joueuses en mode affrontement, sans chrono : enchaîne simplement les questions du quiz.</div>
+
+    <h2 style="margin-top:20px">❓ Quiz du duel — 4 propositions avec images</h2>
+    <input id="inpProvocQ" placeholder="Question du duel de provocation" />
+    <div class="qgrid" id="provocOpts"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnProvocQAdd">➕ Valider et nouvelle question</button>
+    </div>
+    <div class="list" id="provocQList"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="small primary" id="btnProvocQShow">📺 Afficher sur l'écran</button>
+      <button class="small primary" id="btnProvocQReveal">✅ Révéler la bonne réponse</button>
+      <button class="small" id="btnProvocQNext">▶︎ Suivante</button>
+    </div>
+    <div class="note">Pour chaque question : clique sur 📷 pour ajouter une image à chaque proposition, saisis le texte, coche la bonne réponse. « 📺 Afficher sur l'écran » envoie la question pendant le duel ; « ✅ Révéler » surligne la bonne réponse en vert ; « ▶︎ Suivante » passe à la question suivante.</div>
   </div>
 
   <div class="card">
@@ -711,7 +960,39 @@ render();
       <button id="btnDuelReset">⟲ Reset</button>
     </div>
     <div class="note" id="duelActiveNote">Chronos en pause.</div>
-    <div class="note">Le chrono ne tourne que pour le finaliste actif. Dès qu'il donne une bonne réponse, clique « ✅ Bonne réponse → passer à l'autre » (ou « ⏱ Chrono à lui » sous l'autre finaliste) : son chrono se met alors à décompter.</div>
+    <div class="note">Sur l'écran, les deux finalistes s'affichent en face à face avec leurs photos. Le chrono ne tourne que pour le finaliste actif.</div>
+  </div>
+
+  <div class="card">
+    <h2>⭐ Étoile mystère — finale</h2>
+    <div class="row">
+      <label class="note" style="flex:1;">Image à deviner
+        <input id="starFile" type="file" accept="image/*" />
+      </label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div id="starThumb" style="flex:1; text-align:center;"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="note">Grille (par côté)
+        <input id="starGridInp" type="number" min="2" max="30" value="10" />
+      </label>
+      <label class="note">Durée (s)
+        <input id="starDurInp" type="number" min="1" max="3600" value="60" />
+      </label>
+    </div>
+    <div class="starstatus">
+      <span id="starCounter">Choisis une image pour commencer.</span>
+    </div>
+    <div class="track"><div id="starProgress"></div></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btnStarPlay">▶︎ Lecture</button>
+      <button id="btnStarPause">⏸ Pause</button>
+      <button id="btnStarReset">⟲ Reset</button>
+      <button id="btnStarReveal">⭐ Révéler tout</button>
+      <button class="small danger" id="btnStarShow">📺 Écran</button>
+    </div>
+    <div class="note">L'image est découpée en grille de cases ; pendant la lecture, les cases disparaissent une à une (ordre aléatoire) jusqu'à révéler l'image en entier sur l'écran. Idéal pour la manche finale : les joueuses buzzent pour deviner l'image le plus tôt possible.</div>
   </div>
 
   <div class="card">
