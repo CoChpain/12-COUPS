@@ -18,6 +18,7 @@
   main{padding:clamp(12px,2vw,24px);max-width:1600px;margin:0 auto}
   #players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:12px}
   .pcard{background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:clamp(14px,2vw,24px) 12px;text-align:center;transition:.3s;min-width:0}
+  .pcard .pphoto{width:clamp(64px,8vw,110px);height:clamp(64px,8vw,110px);border-radius:50%;object-fit:cover;border:3px solid var(--line);background:var(--panel2);margin-bottom:10px}
   .pcard .pname{font-size:clamp(1.15rem,2.1vw,2rem);font-weight:800;overflow-wrap:anywhere}
   .pcard .pstatus{margin-top:8px;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:1px}
   .pcard.vert{border-color:var(--vert);box-shadow:0 0 28px rgba(34,197,94,.25)}
@@ -31,41 +32,61 @@
   .qbox .qtext{font-size:clamp(1.5rem,3vw,2.8rem);font-weight:700;line-height:1.35}
   .abox{margin-top:18px;text-align:center;font-size:clamp(1.7rem,3vw,3rem);font-weight:900;color:var(--vert);min-height:3rem}
   .abox.hidden-a{visibility:hidden}
-  /* Tuiles « L'AUTRE » */
+  /* Tuiles « L'AUTRE » (en blanc, comme les autres réponses) */
   #qtiles{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-  .qtile{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px) 18px;text-align:center;font-size:clamp(1.1rem,2.2vw,2rem);font-weight:800;min-width:clamp(140px,18vw,260px);min-height:70px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
-  .qtile.autre{color:var(--or)}
+  .qtile{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px) 18px;text-align:center;font-size:clamp(1.1rem,2.2vw,2rem);font-weight:800;min-width:clamp(140px,18vw,260px);min-height:70px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s;color:var(--txt)}
   .qtile.selected{border-color:var(--or);color:var(--or);box-shadow:0 0 30px rgba(251,191,36,.4);transform:scale(1.04)}
   .qtile.ok{border-color:var(--vert);color:var(--vert);background:rgba(34,197,94,.1);box-shadow:0 0 30px rgba(34,197,94,.35)}
   .qtile.ko{border-color:var(--rouge);color:var(--rouge);background:rgba(239,68,68,.12);text-decoration:line-through;box-shadow:0 0 30px rgba(239,68,68,.35)}
+  /* Montage « affrontement » avec photos */
+  .faceoff{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,56px);margin:16px 0 6px;flex-wrap:wrap}
+  .fighter{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+  .fighter .fphoto{width:clamp(110px,16vw,230px);height:clamp(110px,16vw,230px);border-radius:50%;object-fit:cover;border:5px solid var(--line);background:var(--panel2);box-shadow:0 0 40px rgba(0,0,0,.6);transition:.3s}
+  .fighter.red .fphoto{border-color:var(--rouge);box-shadow:0 0 45px rgba(239,68,68,.45)}
+  .fighter.gold .fphoto{border-color:var(--or);box-shadow:0 0 45px rgba(251,191,36,.4)}
+  .fighter .fname{font-size:clamp(1.1rem,2.2vw,2rem);font-weight:800;overflow-wrap:anywhere;text-align:center}
+  .fighter.red .fname{color:var(--rouge)} .fighter.gold .fname{color:var(--or)}
+  .vs{font-size:clamp(2.2rem,6vw,5rem);font-weight:900;color:var(--or);text-shadow:0 0 40px rgba(251,191,36,.6);animation:beat 1.4s infinite}
+  .duelclocks{display:flex;gap:clamp(16px,3vw,48px);justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:10px 0}
+  .duelside{opacity:.55;transition:.3s;text-align:center}
+  .duelside.active{opacity:1}
+  .duelclock{font-size:clamp(3rem,9vw,6.5rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+  .duelclock.run{color:var(--or);text-shadow:0 0 50px rgba(251,191,36,.5)}
+  .duelclock.low{color:var(--rouge);text-shadow:0 0 50px rgba(239,68,68,.6);animation:beat .5s infinite}
+  /* Quiz du duel de provocation (4 propositions avec images) */
+  .pqtitle{text-align:center;font-size:clamp(1.2rem,2.2vw,2rem);font-weight:800;margin:12px 0 14px;line-height:1.35}
+  #pqgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+  .pq{background:var(--panel);border:3px solid var(--line);border-radius:16px;overflow:hidden;text-align:center;transition:.3s}
+  .pq img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+  .pq .pqtext{padding:10px;font-size:clamp(.9rem,1.5vw,1.4rem);font-weight:700;min-height:44px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+  .pq.ok{border-color:var(--vert);box-shadow:0 0 34px rgba(34,197,94,.5)}
+  .pq.ok .pqtext{color:var(--vert)}
   .mgtitle{text-align:center;font-size:clamp(1.2rem,2vw,1.8rem);color:var(--or);margin:8px 0 16px}
   #mggrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
   .mgcell{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:24px 12px;text-align:center;font-size:clamp(.95rem,1.6vw,1.35rem);min-height:84px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;transition:.3s}
   .mgcell.ok{border-color:var(--vert);color:var(--vert);background:rgba(34,197,94,.08)}
   .mgcell.ko{border-color:var(--rouge);color:var(--rouge);background:rgba(239,68,68,.12);text-decoration:line-through;font-weight:800}
   .duelwrap{text-align:center}
-  .duelvs{font-size:clamp(1.3rem,2.4vw,2.2rem);font-weight:800;overflow-wrap:anywhere}
-  .duelvs .r{color:var(--rouge)} .duelvs .c{color:var(--or);font-size:1.3rem;margin:0 14px}
-  .duelclocks{display:flex;gap:clamp(16px,3vw,48px);justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:14px 0}
-  .duelside{opacity:.55;transition:.3s}
-  .duelside.active{opacity:1}
-  .duelname{font-size:clamp(1.1rem,2vw,1.8rem);font-weight:800;overflow-wrap:anywhere}
-  #sideRed .duelname{color:var(--rouge)} #sideOpp .duelname{color:var(--or)}
-  .duelclock{font-size:clamp(3.5rem,11vw,7.5rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
-  .duelclock.run{color:var(--or);text-shadow:0 0 50px rgba(251,191,36,.5)}
-  .duelclock.low{color:var(--rouge);text-shadow:0 0 50px rgba(239,68,68,.6);animation:beat .5s infinite}
+  .duelclocks2{margin-top:6px}
+  /* Étoile mystère */
+  .star-stage{position:relative;width:min(760px,92%);margin:16px auto 0;aspect-ratio:4/3;overflow:hidden;background:#05070f;border:2px solid var(--line);border-radius:16px;display:grid;place-items:center}
+  #starImage{display:none;width:100%;height:100%;object-fit:cover}
+  #starTiles{position:absolute;inset:0;display:grid;pointer-events:none}
+  .stile{background:linear-gradient(145deg,#29364a,#111a29);border:1px solid rgba(210,225,245,.34);transition:opacity .25s ease}
+  .stile.gone{opacity:0}
+  #starPlaceholder{padding:40px 16px;text-align:center;color:var(--dim)}
   .hidden{display:none!important}
   #banner{background:var(--rouge);color:#fff;padding:10px;text-align:center;font-size:.9rem}
   #banner.ok{background:#14532d}
   #banner.warn{background:var(--orange);color:#221400}
-  @media(max-width:700px){#players{grid-template-columns:repeat(2,minmax(0,1fr))}#mggrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:700px){#players{grid-template-columns:repeat(2,minmax(0,1fr))}#mggrid{grid-template-columns:repeat(2,minmax(0,1fr))}#pqgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <div id="banner" class="ok">Connexion à Firebase…</div>
 <main>
   <h1>Les 12 Coups de Minuit</h1>
-  <div class="zone-label">Les candidats</div>
+  <div class="zone-label">Les candidates</div>
   <div id="players"></div>
 
   <div id="qzone">
@@ -83,28 +104,35 @@
 
   <div id="provoczone" class="hidden">
     <div class="zone-label">Le Duel de provocation</div>
-    <div class="duelwrap">
-      <div class="duelvs" id="pjProvocVs"></div>
-      <div class="duelclock" id="provocClock">--</div>
-      <div class="zone-label" id="pjProvocStatus"></div>
+    <div class="faceoff" id="provocFaceoff"></div>
+    <div class="zone-label" id="pjProvocStatus">Duel de provocation</div>
+    <div id="provocQuizZone" class="hidden">
+      <div class="zone-label">Quiz du duel</div>
+      <div class="pqtitle" id="pqTitle"></div>
+      <div id="pqgrid"></div>
     </div>
   </div>
 
   <div id="duelzone" class="hidden">
     <div class="zone-label">Le Duel Final</div>
-    <div class="duelwrap">
-      <div class="duelvs" id="pjDuelVs"></div>
-      <div class="duelclocks">
-        <div class="duelside" id="sideRed">
-          <div class="duelname" id="pjDuelRedName">Finaliste 1</div>
-          <div class="duelclock" id="duelclockRed">--</div>
-        </div>
-        <div class="duelside" id="sideOpp">
-          <div class="duelname" id="pjDuelOppName">Finaliste 2</div>
-          <div class="duelclock" id="duelclockOpp">--</div>
-        </div>
+    <div class="faceoff" id="duelFaceoff"></div>
+    <div class="duelclocks duelclocks2">
+      <div class="duelside" id="sideRed">
+        <div class="duelclock" id="duelclockRed">--</div>
       </div>
-      <div class="zone-label" id="pjDuelTurn"></div>
+      <div class="duelside" id="sideOpp">
+        <div class="duelclock" id="duelclockOpp">--</div>
+      </div>
+    </div>
+    <div class="zone-label" id="pjDuelTurn"></div>
+  </div>
+
+  <div id="starzone" class="hidden">
+    <div class="zone-label">⭐ L'Étoile Mystère</div>
+    <div class="star-stage" id="starStage">
+      <div id="starPlaceholder">En attente de l'image mystère…</div>
+      <img id="starImage" alt="Image mystère">
+      <div id="starTiles" aria-hidden="true"></div>
     </div>
   </div>
 </main>
@@ -138,7 +166,6 @@ function esc(s){
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
   }[m]));
 }
-// Firebase stocke parfois les tableaux en objets {0:…,1:…} : on convertit
 function toArray(v){
   if(Array.isArray(v)) return v;
   if(v && typeof v === 'object') return Object.values(v);
@@ -148,6 +175,7 @@ const fmt = v => {
   const r = Math.max(0, Number(v) || 0);
   return Math.floor(r/60) + ':' + String(r%60).padStart(2,'0');
 };
+const photoOrPlaceholder = (p) => p && p.photo ? p.photo : '';
 
 function render(s){
   const players = toArray(s.players);
@@ -157,44 +185,45 @@ function render(s){
     const d = document.createElement('div');
     const color = ['vert','orange','rouge'].includes(p.color) ? p.color : 'vert';
     d.className = 'pcard ' + color;
-    d.innerHTML = `<div class="pname">${esc(p.name)}</div><div class="pstatus">${ST_LABEL[color]}</div>`;
+    const photo = photoOrPlaceholder(p)
+      ? `<img class="pphoto" src="${p.photo}" alt="" />`
+      : `<div class="pphoto" style="display:flex;align-items:center;justify-content:center;font-size:2rem;">👤</div>`;
+    d.innerHTML = `${photo}<div class="pname">${esc(p.name)}</div><div class="pstatus">${ST_LABEL[color]}</div>`;
     pc.appendChild(d);
   });
 
   const questions = toArray(s.questions);
   const q = questions[s.qIndex || 0] || {q:'',a:''};
-  const showQ = !s.mgActive && !s.duelVisible && !s.provocVisible && !!s.showQ;
+  const showQ = !s.mgActive && !s.duelVisible && !s.provocVisible && !s.starVisible && !!s.showQ;
   document.getElementById('qzone').classList.toggle('hidden', !showQ);
   document.getElementById('pjQ').textContent = q.q || '…';
   const ab = document.getElementById('pjA');
   ab.textContent = q.a || '';
   ab.classList.toggle('hidden-a', !s.showA);
 
-  /* ---- Tuiles : Réponse 1, Réponse 2, Réponse 3 = L'AUTRE ---- */
+  /* ---- Tuiles : Réponse 1, Réponse 2, L'AUTRE (en blanc) ---- */
   const tiles = document.getElementById('qtiles');
   tiles.innerHTML = '';
   const selected = Number.isFinite(+s.qSelected) ? +s.qSelected : -1;
   const verdict = (s.qAutreVerdict === 'ok' || s.qAutreVerdict === 'ko') ? s.qAutreVerdict : null;
-  const mkTile = (text, idx, isAutre) => {
+  const mkTile = (text, idx) => {
     const d = document.createElement('div');
     let cls = 'qtile';
-    if(isAutre) cls += ' autre';
     if(selected === idx && verdict !== 'ko') cls += ' selected';
-    if(verdict === 'ok' && (selected === idx || (isAutre && selected === 2))) cls += ' ok';
+    if(verdict === 'ok' && selected === idx) cls += ' ok';
     if(verdict === 'ko' && selected === idx) cls += ' ko';
     d.className = cls;
     d.textContent = text;
     tiles.appendChild(d);
   };
-  if(q.p1) mkTile(q.p1, 0, false);
-  if(q.p2) mkTile(q.p2, 1, false);
-  mkTile(s.qAutreRevealed ? (q.a || 'L\'AUTRE') : 'L\'AUTRE', 2, true);
+  if(q.p1) mkTile(q.p1, 0);
+  if(q.p2) mkTile(q.p2, 1);
+  mkTile(s.qAutreRevealed ? (q.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
 
   document.getElementById('mgzone').classList.toggle('hidden', !s.mgActive);
   document.getElementById('pjMgTitle').textContent = s.mgTitle || '10 réponses… une seule est fausse !';
   const grid = document.getElementById('mggrid');
   grid.innerHTML = '';
-  // Les 10 propositions sont toujours visibles : la révélation colore seulement
   toArray(s.mgAnswers).forEach(a => {
     const d = document.createElement('div');
     d.className = 'mgcell';
@@ -203,29 +232,38 @@ function render(s){
     grid.appendChild(d);
   });
 
-  /* ---- Duel de provocation ---- */
+  /* ---- Duel de provocation : photos en mode affrontement ---- */
   document.getElementById('provoczone').classList.toggle('hidden', !s.provocVisible);
   if(s.provocVisible){
     const ch = players[s.provocChallenger || 0] || {}, tg = players[s.provocTarget || 1] || {};
-    document.getElementById('pjProvocVs').innerHTML =
-      `<span class="r">⚔️ ${esc(ch.name || 'En danger')}</span><span class="c">provoque</span><span class="r">${esc(tg.name || 'Provoqué')}</span>`;
-    const el = document.getElementById('provocClock');
-    const r = Math.max(0, Number(s.provocRemaining) || 0);
-    el.textContent = fmt(r);
-    el.className = 'duelclock' + (s.provocRunning ? (r<=10 ? ' low' : ' run') : '');
-    document.getElementById('pjProvocStatus').textContent = s.provocRunning
-      ? '⏱ Duel en cours…'
-      : (r === 0 ? '⏹ Temps écoulé !' : 'En attente du lancement');
+    document.getElementById('provocFaceoff').innerHTML = faceoffHtml(ch, tg, '⚔️');
+    document.getElementById('pjProvocStatus').textContent = 'Le duel de provocation';
+
+    /* Quiz : 4 propositions avec images */
+    const quizOn = !!s.provocQuizOn;
+    const quizZone = document.getElementById('provocQuizZone');
+    quizZone.classList.toggle('hidden', !quizOn);
+    if(quizOn){
+      const quiz = toArray(s.provocQuiz)[s.provocQuizIdx || 0] || {q:'', options:[], correct:0};
+      document.getElementById('pqTitle').textContent = quiz.q || '';
+      const pg = document.getElementById('pqgrid');
+      pg.innerHTML = '';
+      toArray(quiz.options).forEach((o,i) => {
+        const d = document.createElement('div');
+        d.className = 'pq' + ((s.provocQuizReveal && i === (quiz.correct||0)) ? ' ok' : '');
+        d.innerHTML = (o.img ? `<img src="${o.img}" alt="" />` : '<div style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:2rem;">🖼</div>')
+          + `<div class="pqtext">${esc(o.text || '')}</div>`;
+        pg.appendChild(d);
+      });
+    }
   }
 
+  /* ---- Duel final : photos face à face ---- */
   document.getElementById('duelzone').classList.toggle('hidden', !s.duelVisible);
   if(s.duelVisible){
     const red = players[s.duelRed || 0] || {}, opp = players[s.duelOpp || 1] || {};
-    document.getElementById('pjDuelVs').innerHTML =
-      `<span class="r">⚔️ ${esc(red.name || 'Joueur 1')}</span><span class="c">vs</span><span class="r">${esc(opp.name || 'Joueur 2')}</span>`;
+    document.getElementById('duelFaceoff').innerHTML = faceoffHtml(red, opp, 'VS');
     const redActive = (s.duelActive || 'red') !== 'opp';
-    document.getElementById('pjDuelRedName').textContent = red.name || 'Finaliste 1';
-    document.getElementById('pjDuelOppName').textContent = opp.name || 'Finaliste 2';
     const mkClock = (v, elId, sideId, active) => {
       const el = document.getElementById(elId);
       const r = Math.max(0, Number(v) || 0);
@@ -233,7 +271,6 @@ function render(s){
       el.className = 'duelclock' + (s.duelRunning && active ? (r<=10 ? ' low' : ' run') : '');
       document.getElementById(sideId).classList.toggle('active', !!active);
     };
-    // Compat ancien état : un seul chrono partagé (duelRemaining)
     const redRem = s.duelRedRemaining !== undefined ? s.duelRedRemaining : s.duelRemaining;
     const oppRem = s.duelOppRemaining !== undefined ? s.duelOppRemaining : s.duelRemaining;
     mkClock(redRem, 'duelclockRed', 'sideRed', redActive);
@@ -243,13 +280,67 @@ function render(s){
       ? '⏱ Chrono en cours : ' + activeName
       : 'En attente';
   }
+
+  /* ---- Étoile mystère ---- */
+  const starOn = !!s.starVisible;
+  document.getElementById('starzone').classList.toggle('hidden', !starOn);
+  if(starOn){
+    const img = document.getElementById('starImage');
+    const stage = document.getElementById('starStage');
+    const tw = document.getElementById('starTiles');
+    const ph = document.getElementById('starPlaceholder');
+    const n = Math.min(30, Math.max(2, Number(s.starGrid) || 10));
+    const total = n * n;
+    const order = toArray(s.starOrder).map(Number).filter(Number.isFinite);
+    const revealed = Math.min(total, Math.max(0, Number(s.starRevealed) || 0));
+    if(s.starImg){
+      if(img.getAttribute('src') !== s.starImg){
+        img.src = s.starImg;
+      }
+      img.style.display = 'block';
+      ph.style.display = 'none';
+      if(tw.dataset.grid !== String(n) || tw.dataset.img !== s.starImg.slice(-40)){
+        tw.innerHTML = '';
+        tw.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+        tw.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+        for(let i=0;i<total;i++){
+          const t = document.createElement('div');
+          t.className = 'stile';
+          tw.appendChild(t);
+        }
+        tw.dataset.grid = String(n);
+        tw.dataset.img = s.starImg.slice(-40);
+      }
+      // La case d'indice k est visible si sa position dans l'ordre de révélation < revealed
+      const pos = new Map();
+      order.forEach((tileIdx, seq) => { if(!pos.has(tileIdx)) pos.set(tileIdx, seq); });
+      Array.from(tw.children).forEach((t, i) => {
+        const seq = pos.has(i) ? pos.get(i) : i;
+        t.classList.toggle('gone', seq < revealed);
+      });
+    } else {
+      img.style.display = 'none';
+      ph.style.display = 'block';
+      tw.innerHTML = '';
+    }
+  }
+}
+
+/* Montage « affrontement » : deux photos face à face avec un VS central */
+function faceoffHtml(a, b, vsLabel){
+  const fig = (p, cls) => {
+    const photo = p && p.photo
+      ? `<img class="fphoto" src="${p.photo}" alt="" />`
+      : `<div class="fphoto" style="display:flex;align-items:center;justify-content:center;font-size:3.4rem;">👤</div>`;
+    return `<div class="fighter ${cls}">${photo}<div class="fname">${esc((p && p.name) || '')}</div></div>`;
+  };
+  return fig(a, 'red') + `<div class="vs">${vsLabel}</div>` + fig(b, 'gold');
 }
 
 try {
   if(firebase.apps.length === 0) firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
-  // Indicateur de connexion temps réel
   db.ref('.info/connected').on('value', snap => {
     if(snap.val() === false){
       if(!banner.classList.contains('hidden')) showBanner('⚠️ Hors ligne : reconnexion…', 'warn');
