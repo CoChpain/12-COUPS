@@ -12,19 +12,20 @@
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   body{background:var(--bg); color:var(--txt); font-family:system-ui,'Segoe UI',Roboto,sans-serif; min-height:100vh;}
-  h2{font-weight:800; font-size:1rem; color:var(--or); margin-bottom:12px; text-transform:uppercase; letter-spacing:1px;}
+  h2{font-weight:800; font-size:.95rem; color:var(--or); margin-bottom:12px; text-transform:uppercase; letter-spacing:1px;}
   button{font:inherit; cursor:pointer; border:none; border-radius:10px; padding:10px 14px; background:var(--panel2); color:var(--txt);}
   button:hover{filter:brightness(1.2);}
   button.primary{background:#4f46e5;}
   button.danger{background:var(--rouge);}
   button.small{padding:7px 10px; font-size:.85rem; border-radius:8px;}
-  input,select{font:inherit; background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:10px 12px; width:100%;}
-  input:focus,select:focus{outline:2px solid #4f46e5;}
-  main{padding:14px; max-width:700px; margin:0 auto;}
+  input,select,textarea{font:inherit; background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:10px 12px; width:100%;}
+  input:focus,select:focus,textarea:focus{outline:2px solid #4f46e5;}
+  textarea{resize:vertical; min-height:110px; font-size:.9rem; line-height:1.5;}
+  main{padding:14px 14px 60px; max-width:760px; margin:0 auto;}
   .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px;}
   .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
   .row > *{flex:1 1 auto;}
-  .note{color:var(--dim); font-size:.78rem; margin-top:8px;}
+  .note{color:var(--dim); font-size:.78rem; margin-top:8px; line-height:1.5;}
   .prow{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
   .prow input[type=text]{flex:2 1 120px;}
   .pphoto{width:52px; height:52px; border-radius:50%; overflow:hidden; background:var(--panel2); border:2px dashed var(--line); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto; font-size:1.2rem;}
@@ -61,19 +62,61 @@
   .qgrid{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
   .qgrid > div{flex:1; min-width:150px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center;}
   .qtile{font-weight:700; font-size:.95rem; min-height:44px; display:flex; align-items:center; justify-content:center;}
-  .qtile.revealed{color:var(--vert);}
   .qtile.selected{border-color:var(--or); color:var(--or); box-shadow:0 0 18px rgba(251,191,36,.35);}
   .qtile.validated{background:#14532d; border-radius:8px; color:#fff;}
   .qtile.ko{background:#7f1d1d; border-radius:8px; color:#fff; text-decoration:line-through;}
-  /* Quiz de provocation (4 propositions avec images) */
   .popt{display:flex; flex-direction:column; gap:6px;}
   .popt .pimg{height:70px; border-radius:8px; background:#05070f; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:.75rem; cursor:pointer; overflow:hidden;}
   .popt .pimg img{width:100%; height:100%; object-fit:cover;}
   .popt label{display:flex; align-items:center; gap:4px; font-size:.75rem; color:var(--dim);}
-  /* Étoile mystère */
   .starstatus{display:flex; justify-content:space-between; gap:10px; margin-top:8px; font-size:.85rem; color:var(--dim);}
   .track{height:9px; background:#0d1420; border-radius:20px; overflow:hidden; margin-top:6px;}
   #starProgress{width:0%; height:100%; background:linear-gradient(90deg,#fbbf24,#f59e0b); transition:width .15s linear;}
+  #importPreview{max-height:160px; overflow-y:auto; margin-top:8px;}
+  .impok{color:var(--dim);} .imperr{color:var(--rouge);}
+  #importStatus{font-weight:700; color:var(--vert); margin-top:8px; font-size:.85rem;}
+
+  /* ==================== NAVIGATION PAR PHASES ==================== */
+  #globalbar{
+    position:sticky; top:0; z-index:50; background:#0d1024; border-bottom:1px solid var(--line);
+    padding:10px 14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+  }
+  #globalbar .title{font-weight:900; color:var(--or); font-size:.95rem; margin-right:auto; white-space:nowrap;}
+  #globalbar button{padding:9px 13px; font-size:.9rem;}
+  #tabs{
+    position:sticky; top:53px; z-index:49; background:var(--bg);
+    display:flex; gap:6px; overflow-x:auto; padding:10px 14px 6px; border-bottom:1px solid var(--line);
+  }
+  #tabs button{
+    white-space:nowrap; border-radius:20px; padding:9px 16px; font-weight:700; font-size:.85rem;
+    background:var(--panel); border:1px solid var(--line); color:var(--dim);
+  }
+  #tabs button.on{background:#4f46e5; color:#fff; border-color:#4f46e5;}
+  .phase{display:none;}
+  .phase.on{display:block;}
+  .stepline{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+  .step{flex:1 1 130px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:.8rem; color:var(--dim); line-height:1.45;}
+  .step b{color:var(--txt); display:block; margin-bottom:3px;}
+  .phasehead{background:linear-gradient(135deg,#1c2142,#141830); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:16px;}
+  .phasehead h1{font-size:1.05rem; font-weight:900; color:#fff; margin-bottom:5px;}
+  .phasehead p{color:var(--dim); font-size:.83rem; line-height:1.5;}
+  /* Mini-barre des candidates (visible sur chaque onglet) */
+  .minibar{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+  .mchip{display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; user-select:none;}
+  .mchip .mav{width:52px; height:52px; border-radius:50%; overflow:hidden; border:3px solid var(--vert); background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:1.1rem; transition:transform .1s;}
+  .mchip .mav img{width:100%; height:100%; object-fit:cover;}
+  .mchip.orange .mav{border-color:var(--orange);}
+  .mchip.rouge .mav{border-color:var(--rouge);}
+  .mchip.elimine .mav{border-color:#475569; filter:grayscale(1); opacity:.6;}
+  .mchip:active .mav{transform:scale(.92);}
+  .mchip .mname{font-size:.72rem; font-weight:700; color:var(--txt); max-width:70px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .mchip .mstate{font-size:.68rem; color:var(--dim); text-align:center;}
+  .mchip.orange .mstate{color:var(--orange); font-weight:700;}
+  .mchip.rouge .mstate{color:var(--rouge); font-weight:700;}
+  .mchip.elimine .mstate{color:#94a3b8; font-weight:700;}
+  .mchip .mreset{font-size:.62rem; color:var(--dim); border:1px solid var(--line); border-radius:6px; padding:2px 6px; background:var(--panel2);}
+  .mchip .mreset:hover{color:var(--vert); border-color:var(--vert);}
+  .mchip .mreset:empty{display:none;}
 </style>
 </head>
 <body>
@@ -96,12 +139,20 @@ const db = firebase.database();
 const stateRef = db.ref('game/state');
 const banner = document.getElementById('banner');
 
+/* ==================== NAVIGATION PAR PHASES ==================== */
+function showPhase(id){
+  document.querySelectorAll('.phase').forEach(p => p.classList.toggle('on', p.id === 'phase-' + id));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.phase === id));
+  try{ localStorage.setItem('adminPhase', id); }catch(e){}
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = ()=> showPhase(b.dataset.phase));
+
 /* ==================== BANNIÈRE / DIAGNOSTIC ==================== */
 function showBanner(msg, cls){ banner.textContent = msg; banner.className = cls || ''; }
 function explainError(e){
   const code = (e && e.code) || '';
   if(code === 'permission_denied'){
-    return "Accès refusé par les règles Firebase (permission_denied). Dans la console Firebase → Realtime Database → Règles, autorise la lecture/écriture du nœud « game » (voir encadré en bas de page).";
+    return "Accès refusé par les règles Firebase (permission_denied). Dans la console Firebase → Realtime Database → Règles, autorise la lecture/écriture du nœud « game » (voir onglet ⚙️ Réglages).";
   }
   if(/network|unavailable|offline/i.test(code + ' ' + ((e && e.message) || ''))){
     return "Réseau injoignable : vérifie ta connexion internet, puis recharge la page.";
@@ -119,7 +170,6 @@ db.ref('.info/connected').on('value', snap => {
 });
 
 /* ==================== OUTILS IMAGES ==================== */
-// Redimensionne une image choisie et renvoie un data URL (pour Firebase)
 function fileToDataUrl(file, maxSide, quality, cb){
   const img = new Image();
   const url = URL.createObjectURL(file);
@@ -158,11 +208,8 @@ function defaultState(){
     ],
     qIndex: 0, showQ: true, showA: false,
     qSelected: -1, qAutreRevealed: false, qAutreVerdict: null,
-    // --- Profil plein écran d'une joueuse ---
     profileVisible: false, profileIdx: 0,
-    // --- Jingle (vidéo d'intro) ---
     jingle: false,
-    // --- Écran noir (tout masquer sur la diffusion) ---
     blackout: false,
     mgActive: false, mgTitle: '',
     mgAnswers: defaultMgAnswers(),
@@ -171,13 +218,10 @@ function defaultState(){
     duelRedDuration: 45, duelOppDuration: 45,
     duelRedRemaining: 45, duelOppRemaining: 45,
     duelActive: 'red', duelRunning: false, duelVisible: false,
-    // --- Duel de provocation ---
     provocChallenger: 0, provocTarget: 1,
     provocVisible: false,
-    // --- Quiz du duel de provocation (4 propositions avec images) ---
     provocQuiz: [], provocQuizIdx: 0,
     provocQuizOn: false, provocQuizReveal: false,
-    // --- Étoile mystère (finale) ---
     starImg: '', starGrid: 10, starDuration: 60,
     starOrder: [], starRevealed: 0,
     starRunning: false, starVisible: false,
@@ -230,7 +274,6 @@ function normalize(s){
   out.provocChallenger = Math.min(out.provocChallenger, Math.max(0, out.players.length - 1));
   out.provocTarget = Math.min(out.provocTarget, Math.max(0, out.players.length - 1));
   out.blackout = !!out.blackout;
-  // Quiz de provocation
   out.provocQuiz = (toArr(s.provocQuiz) || []).map(q => ({
     q: (q && q.q) || '',
     options: Array.from({length:4},(_,i)=>{
@@ -243,7 +286,6 @@ function normalize(s){
   out.provocQuizIdx = Math.min(Math.max(0, +out.provocQuizIdx || 0), Math.max(0, out.provocQuiz.length - 1));
   out.provocQuizOn = !!out.provocQuizOn;
   out.provocQuizReveal = !!out.provocQuizReveal;
-  // Étoile mystère
   out.starImg = out.starImg || '';
   out.starGrid = Math.min(30, Math.max(2, +out.starGrid || 10));
   out.starDuration = Math.min(3600, Math.max(1, +out.starDuration || 60));
@@ -282,22 +324,60 @@ setInterval(()=>{
 /* ==================== RENDU ==================== */
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 function render(){
-  // Jingle : vidéo plein écran sur la diffusion
   const bj = document.getElementById('btnJingle');
   if(bj){
-    bj.textContent = state.jingle ? '⏹ Arrêter le jingle' : '🎵 Jingle';
+    bj.textContent = state.jingle ? '⏹ Jingle ON' : '🎵 Jingle';
     bj.className = state.jingle ? 'danger' : 'primary';
   }
-  // Écran noir
   const bb = document.getElementById('btnBlack');
   if(bb){
-    bb.textContent = state.blackout ? '💡 Rallumer l\'écran' : '⬛ Écran noir';
+    bb.textContent = state.blackout ? '💡 Écran ON' : '⬛ Écran noir';
     bb.className = state.blackout ? 'danger' : '';
   }
-  renderPlayers(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel();
+  renderPlayers(); renderPlayersMini(); renderQuestions(); renderMg(); renderProvoc(); renderProvocQuiz(); renderStar(); renderDuel();
 }
 
-/* ---- Joueurs (avec photos) ---- */
+/* ---- Mini-barre des candidates (répétée sur chaque onglet) ---- */
+const MSTATE_LABEL = {vert:'En jeu', orange:'🟠 1 erreur', rouge:'🔴 2 erreurs', elimine:'💀 Éliminée'};
+function cycleErreur(i){
+  const cycle = {vert:'orange', orange:'rouge', rouge:'elimine', elimine:'elimine'};
+  state.players[i].color = cycle[state.players[i].color] || 'orange';
+  push(); buildSelects(); renderPlayers(); renderPlayersMini();
+}
+function renderPlayersMini(){
+  document.querySelectorAll('.minibar').forEach(bar=>{
+    bar.innerHTML = '';
+    state.players.forEach((p,i)=>{
+      const chip = document.createElement('div');
+      chip.className = 'mchip ' + (p.color || 'vert');
+      chip.title = p.name + ' — 1 clic : ❌ Erreur (vert → 🟠 → 🔴 → 💀). Double-clic : profil plein écran.';
+      chip.innerHTML = `
+        <div class="mav">${p.photo ? `<img src="${p.photo}" alt="" />` : '👤'}</div>
+        <div class="mname">${esc(p.name)}</div>
+        <div class="mstate">${MSTATE_LABEL[p.color] || MSTATE_LABEL.vert}</div>`;
+      chip.onclick = ()=> cycleErreur(i);
+      chip.ondblclick = ()=>{
+        state.profileIdx = i;
+        state.profileVisible = !state.profileVisible || state.profileIdx !== i;
+        if(state.profileVisible){
+          state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.starVisible = false; state.jingle = false; state.blackout = false;
+        }
+        push(); renderPlayers();
+      };
+      if(p.color && p.color !== 'vert'){
+        const r = document.createElement('div');
+        r.className = 'mreset';
+        r.textContent = '⟲ remettre en jeu';
+        r.title = 'Remettre au vert';
+        r.onclick = (e)=>{ e.stopPropagation(); state.players[i].color = 'vert'; push(); buildSelects(); renderPlayers(); renderPlayersMini(); };
+        chip.appendChild(r);
+      }
+      bar.appendChild(chip);
+    });
+  });
+}
+
+/* ---- Joueurs ---- */
 function buildSelects(){
   const sr = document.getElementById('selRed'), so = document.getElementById('selOpp');
   sr.innerHTML=''; so.innerHTML='';
@@ -322,7 +402,6 @@ function renderPlayers(){
   state.players.forEach((p,i)=>{
     const row = document.createElement('div');
     row.className = 'prow';
-    // Cycle : vert → orange (1 erreur) → rouge (2 erreurs) → éliminé
     const ERR_LABEL = {vert:'❌ Erreur', orange:'❌ Erreur (1)', rouge:'❌ Erreur (2)', elimine:'💀 Éliminé'};
     const errCls = p.color==='orange' ? ' on' : p.color==='rouge' ? ' on2' : p.color==='elimine' ? ' on3' : '';
     row.innerHTML = `
@@ -334,7 +413,7 @@ function renderPlayers(){
       <div class="stbtns">
         <button class="b-err${errCls}" data-err="${i}" title="Signaler une erreur">${ERR_LABEL[p.color] || ERR_LABEL.vert}</button>
         <button class="b-ok" data-ok="${i}" title="Remettre à zéro">✅</button>
-        <button class="b-prof" data-prof="${i}" title="Afficher le profil sur l'écran">🖼 Profil</button>
+        <button class="b-prof" data-prof="${i}" title="Afficher le profil sur l'écran">🖼</button>
       </div>`;
     ap.appendChild(row);
     row.querySelector('input[data-photo]').onchange = (e)=>{
@@ -354,22 +433,22 @@ function renderPlayers(){
     row.querySelector('.b-err').onclick = ()=>{
       const cycle = {vert:'orange', orange:'rouge', rouge:'elimine', elimine:'elimine'};
       state.players[i].color = cycle[state.players[i].color] || 'orange';
-      push(); buildSelects(); renderPlayers();
+      push(); buildSelects(); renderPlayers(); renderPlayersMini();
     };
-    row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); buildSelects(); renderPlayers(); };
+    row.querySelector('.b-ok').onclick = ()=>{ state.players[i].color = 'vert'; push(); buildSelects(); renderPlayers(); renderPlayersMini(); };
     row.querySelector('.b-prof').onclick = ()=>{
       state.profileIdx = i;
       state.profileVisible = !state.profileVisible || state.profileIdx !== i;
       if(state.profileVisible){
         state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.showQ = false; state.starVisible = false; state.jingle = false; state.blackout = false;
       }
-      push(); renderPlayers();
+      push(); renderPlayers(); renderPlayersMini();
     };
   });
   buildSelects();
 }
 
-/* ---- Questions (avec L'AUTRE, en blanc) ---- */
+/* ---- Questions ---- */
 function renderQuestions(){
   const ql = document.getElementById('qlist');
   ql.innerHTML = '';
@@ -377,15 +456,34 @@ function renderQuestions(){
     const d = document.createElement('div');
     d.className = 'item' + (i===state.qIndex ? ' cur' : '');
     const nbP = [q.p1,q.p2].filter(x=>x).length;
-    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' proposition(s) + L\'AUTRE)</small>' : ''}</span>`;
-    d.onclick = ()=>{
-      state.qIndex = i; state.showQ = true; state.showA = false;
-      state.mgActive = false; state.duelVisible = false; state.provocVisible = false; state.starVisible = false; state.blackout = false; state.jingle = false;
-      state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null;
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' prop. + L\'AUTRE)</small>' : ''}</span>
+      <button class="small" data-qup="${i}" title="Monter">▲</button>
+      <button class="small" data-qdel="${i}" title="Supprimer">🗑</button>`;
+    d.onclick = (e)=>{
+      if(e.target.tagName === 'BUTTON') return;
+      state.qIndex = i; resetQScreen();
       push(); render();
     };
     ql.appendChild(d);
   });
+  ql.querySelectorAll('button[data-qup]').forEach(b=> b.onclick = (e)=>{
+    e.stopPropagation();
+    const i = +b.dataset.qup;
+    if(i === 0) return;
+    [state.questions[i-1], state.questions[i]] = [state.questions[i], state.questions[i-1]];
+    if(state.qIndex === i) state.qIndex = i-1; else if(state.qIndex === i-1) state.qIndex = i;
+    push(); renderQuestions();
+  });
+  ql.querySelectorAll('button[data-qdel]').forEach(b=> b.onclick = (e)=>{
+    e.stopPropagation();
+    const i = +b.dataset.qdel;
+    if(state.questions.length<=1) return alert('Il faut garder au moins une question.');
+    if(!confirm('Supprimer cette question ?')) return;
+    state.questions.splice(i,1);
+    state.qIndex = Math.max(0, Math.min(state.qIndex, state.questions.length-1));
+    push(); renderQuestions();
+  });
+
   const cur = state.questions[state.qIndex] || {};
   const iq = document.getElementById('inpQ'), ia = document.getElementById('inpA'),
         ip1 = document.getElementById('inpP1'), ip2 = document.getElementById('inpP2');
@@ -407,7 +505,7 @@ function renderQuestions(){
   };
   setTile(t1, cur.p1 || 'Réponse 1', 0);
   setTile(t2, cur.p2 || 'Réponse 2', 1);
-  setTile(tA, state.qAutreRevealed ? (cur.a || 'Réponse 3') : 'L\'AUTRE', 2);
+  setTile(tA, state.qAutreRevealed ? (cur.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
   const btnR = document.getElementById('btnAutreReveal');
   const btnOk = document.getElementById('btnAutreOk'), btnKo = document.getElementById('btnAutreKo');
   if(btnR){
@@ -417,18 +515,18 @@ function renderQuestions(){
   if(btnOk){
     btnOk.disabled = state.qAutreVerdict === 'ok';
     btnOk.className = 'small' + (state.qAutreVerdict === 'ok' ? '' : ' primary');
-    btnOk.textContent = state.qAutreVerdict === 'ok' ? '✔️ Bonne réponse confirmée' : '✅ Bonne réponse';
+    btnOk.textContent = state.qAutreVerdict === 'ok' ? '✔️ Confirmé' : '✅ Bonne réponse';
   }
   if(btnKo){
     btnKo.disabled = state.qAutreVerdict === 'ko';
     btnKo.className = 'small' + (state.qAutreVerdict === 'ko' ? ' danger' : '');
-    btnKo.textContent = state.qAutreVerdict === 'ko' ? '✗ Mauvaise réponse confirmée' : '✗ Mauvaise réponse';
+    btnKo.textContent = state.qAutreVerdict === 'ko' ? '✗ Confirmé' : '✗ Mauvaise réponse';
   }
   const bShowQ = document.getElementById('btnShowQ');
   if(bShowQ) bShowQ.textContent = state.showQ ? '🙈 Masquer question' : '📺 Afficher question';
 }
 
-/* ---- Mini-jeux (inchangé) ---- */
+/* ---- Mini-jeux ---- */
 function renderMg(){
   const bank = document.getElementById('mgBank');
   bank.innerHTML = '';
@@ -529,11 +627,11 @@ function renderDuel(){
     : 'Chronos en pause.';
 }
 
-/* ---- Duel de provocation (chrono + quiz avec images) ---- */
+/* ---- Duel de provocation ---- */
 function renderProvoc(){
   document.getElementById('lblProvocChallenger').textContent = (state.players[state.provocChallenger]||{}).name || 'En danger';
   document.getElementById('lblProvocTarget').textContent = (state.players[state.provocTarget]||{}).name || 'Provoqué';
-  document.getElementById('btnProvocShow').textContent = state.provocVisible ? '🙈 Retirer de l\'écran' : '📺 Écran';
+  document.getElementById('btnProvocShow').textContent = state.provocVisible ? '🙈 Retirer de l\'écran' : '📺 Lancer le duel';
 }
 
 function renderProvocQuiz(){
@@ -541,7 +639,6 @@ function renderProvocQuiz(){
   if(!state.provocQuiz.length) state.provocQuiz.push(blankProvocQ());
   const q = state.provocQuiz[editingProvocQ];
 
-  // Liste des questions
   const list = document.getElementById('provocQList');
   list.innerHTML = '';
   state.provocQuiz.forEach((qq,i)=>{
@@ -559,7 +656,6 @@ function renderProvocQuiz(){
     if(confirm('Supprimer cette question ?')){ state.provocQuiz.splice(+b.dataset.pqdel,1); editingProvocQ = 0; state.provocQuizIdx = 0; push(); renderProvocQuiz(); }
   });
 
-  // Éditeur : question + 4 propositions (texte + image + bonne réponse)
   const iq = document.getElementById('inpProvocQ');
   if(document.activeElement !== iq) iq.value = q.q;
   const grid = document.getElementById('provocOpts');
@@ -643,7 +739,75 @@ function renderStar(){
   document.getElementById('btnStarPlay').textContent = state.starRunning ? '⏸ Pause' : '▶︎ Lecture';
 }
 
-/* ==================== ÉVÉNEMENTS ==================== */
+/* ==================== IMPORT RAPIDE DE QUESTIONS ==================== */
+function parseImport(text){
+  return text.split('\n')
+    .map(l => l.trim())
+    .filter(l => l.length > 0)
+    .map(line => {
+      const parts = line.split('|').map(p => p.trim());
+      const q = parts[0] || '', a = parts[1] || '', p1 = parts[2] || '', p2 = parts[3] || '';
+      const ok = q.length > 0 && a.length > 0;
+      return {q, a, p1, p2, ok};
+    });
+}
+function renderImportPreview(){
+  const box = document.getElementById('importPreview');
+  const status = document.getElementById('importStatus');
+  const parsed = parseImport(document.getElementById('importZone').value);
+  const valid = parsed.filter(p=>p.ok);
+  status.textContent = parsed.length
+    ? `${valid.length} question(s) valide(s) sur ${parsed.length} ligne(s).`
+    : '';
+  box.innerHTML = '';
+  parsed.forEach((p,i)=>{
+    const d = document.createElement('div');
+    d.className = 'item ' + (p.ok ? 'impok' : 'imperr');
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${p.ok ? esc(p.q + ' → ' + p.a + (p.p1 ? ' [P1 : ' + p.p1 + (p.p2 ? ' | P2 : ' + p.p2 : '') + ']' : '')) : '⚠️ Ligne invalide : « Question | Réponse » minimum'}</span>`;
+    box.appendChild(d);
+  });
+}
+document.getElementById('importZone').addEventListener('input', renderImportPreview);
+document.getElementById('btnImport').onclick = ()=>{
+  const parsed = parseImport(document.getElementById('importZone').value).filter(p=>p.ok);
+  if(!parsed.length) return alert('Aucune question valide : écris au moins une ligne « Question | Réponse ».');
+  const replace = document.getElementById('importReplace').checked;
+  if(replace && !confirm('Remplacer TOUTES les questions actuelles par ces ' + parsed.length + ' question(s) ?')) return;
+  if(replace){
+    state.questions = parsed.map(p => ({q:p.q, a:p.a, p1:p.p1, p2:p.p2}));
+    state.qIndex = 0;
+  } else {
+    parsed.forEach(p => state.questions.push({q:p.q, a:p.a, p1:p.p1, p2:p.p2}));
+    state.qIndex = state.questions.length - parsed.length;
+  }
+  document.getElementById('importZone').value = '';
+  renderImportPreview();
+  push(); render();
+  alert(parsed.length + ' question(s) importée(s) ✅');
+};
+document.getElementById('btnExportQ').onclick = ()=>{
+  const lines = state.questions.map(q => [q.q, q.a, q.p1, q.p2].filter(x => x !== undefined && x !== null).join(' | '));
+  const zone = document.getElementById('importZone');
+  zone.value = lines.join('\n');
+  renderImportPreview();
+  zone.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  alert('Questions exportées dans la zone de texte (copie dans le presse-papiers tentée).');
+};
+document.getElementById('btnExampleImport').onclick = ()=>{
+  document.getElementById('importZone').value =
+    'Quelle est la capitale du Japon ? | Tokyo\n' +
+    'Combien de joueurs dans une équipe de foot ? | 11\n' +
+    'Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec';
+  renderImportPreview();
+};
+
+/* ==================== ÉVÉNEMENTS QUESTIONS ==================== */
+function resetQScreen(){
+  state.showA=false; state.showQ=true;
+  state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
+  state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
+}
 document.getElementById('btnAddQ').onclick = ()=>{
   const q = document.getElementById('inpQ').value.trim(), a = document.getElementById('inpA').value.trim();
   if(!q) return alert('Écris une question.');
@@ -659,20 +823,10 @@ document.getElementById('btnUpdateQ').onclick = ()=>{
   push(); renderQuestions();
 };
 document.getElementById('btnPrevQ').onclick = ()=>{
-  if(state.qIndex>0){
-    state.qIndex--; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
-    state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
-    push(); render();
-  }
+  if(state.qIndex>0){ state.qIndex--; resetQScreen(); push(); render(); }
 };
 document.getElementById('btnNextQ').onclick = ()=>{
-  if(state.qIndex < state.questions.length-1){
-    state.qIndex++; state.showA=false; state.showQ=true;
-    state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
-    state.qSelected=-1; state.qAutreRevealed=false; state.qAutreVerdict=null;
-    push(); render();
-  }
+  if(state.qIndex < state.questions.length-1){ state.qIndex++; resetQScreen(); push(); render(); }
 };
 document.getElementById('btnShowQ').onclick = ()=>{
   state.mgActive=false; state.duelVisible=false; state.provocVisible=false; state.starVisible=false; state.blackout=false; state.jingle=false;
@@ -691,11 +845,11 @@ document.getElementById('btnAutreOk').onclick = ()=>{ state.qAutreVerdict = 'ok'
 document.getElementById('btnAutreKo').onclick = ()=>{ state.qAutreVerdict = 'ko'; push(); renderQuestions(); };
 document.getElementById('btnAutreReset').onclick  = ()=>{ state.qSelected = -1; state.qAutreRevealed = false; state.qAutreVerdict = null; push(); renderQuestions(); };
 
+/* ---- Mini-jeux ---- */
 document.getElementById('btnMgNew').onclick = ()=>{
   if(state.mgBank.length >= 5) return alert('Maximum 5 mini-jeux dans la banque.');
   state.mgBank.push({title:'', answers: Array.from({length:10},()=>({text:'',isFalse:false}))});
   editingMg = state.mgBank.length-1; push(); renderMg();
-  window.scrollTo({top:document.getElementById('mgCard').offsetTop, behavior:'smooth'});
 };
 document.getElementById('btnMgSave').onclick = ()=>{
   const m = state.mgBank[editingMg]; if(!m) return;
@@ -751,7 +905,6 @@ document.querySelectorAll('button[data-dur]').forEach(b=>{
 });
 document.getElementById('selRed').onchange = (e)=>{
   state.duelRed = +e.target.value;
-  // Les deux finalistes doivent être différents
   if(state.duelRed === state.duelOpp){
     state.duelOpp = (state.duelRed + 1) % state.players.length;
   }
@@ -791,18 +944,15 @@ document.getElementById('btnProvocShow').onclick = ()=>{
   push();
 };
 
-/* ---- Jingle ---- */
+/* ---- Jingle / Écran noir ---- */
 document.getElementById('btnJingle').onclick = ()=>{
   state.jingle = !state.jingle;
   if(state.jingle) state.blackout = false;
   push(); render();
 };
-
-/* ---- Écran noir ---- */
 document.getElementById('btnBlack').onclick = ()=>{
   state.blackout = !state.blackout;
   if(state.blackout){
-    // Tout masquer sur l'écran de diffusion
     state.jingle = false; state.mgActive = false; state.duelVisible = false;
     state.provocVisible = false; state.showQ = false; state.showA = false; state.starVisible = false;
     state.profileVisible = false; state.provocQuizOn = false;
@@ -817,7 +967,6 @@ document.getElementById('btnProvocQAdd').onclick = ()=>{
   const q = document.getElementById('inpProvocQ').value.trim();
   if(!q) return alert('Écris la question.');
   state.provocQuiz.push({q, options: state.provocQuiz[editingProvocQ].options.map(o=>({text:o.text, img:o.img})), correct: state.provocQuiz[editingProvocQ].correct});
-  // Nouvelle question vierge pour la suivante
   state.provocQuiz[editingProvocQ] = blankProvocQ();
   document.getElementById('inpProvocQ').value = '';
   editingProvocQ = state.provocQuiz.length - 1;
@@ -892,6 +1041,7 @@ document.getElementById('btnStarShow').onclick = ()=>{
   push(); renderStar();
 };
 
+/* ---- Réglages ---- */
 document.getElementById('btnResetAll').onclick = ()=>{
   if(confirm('Remettre toute la partie à zéro ?')){
     stopStarTimer();
@@ -900,28 +1050,116 @@ document.getElementById('btnResetAll').onclick = ()=>{
 };
 
 render();
+let savedPhase = 'prep';
+try{ savedPhase = localStorage.getItem('adminPhase') || 'prep'; }catch(e){}
+showPhase(savedPhase);
 });
 </script>
 
 <div id="banner" class="ok">Connexion à Firebase…</div>
 
+<!-- ===== BARRE GLOBALE (toujours visible) ===== -->
+<div id="globalbar">
+  <span class="title">🎬 12 COUPS DE MINUIT</span>
+  <button class="primary" id="btnJingle">🎵 Jingle</button>
+  <button id="btnBlack">⬛ Écran noir</button>
+</div>
+
+<!-- ===== ONGLETS DE PHASES ===== -->
+<div id="tabs">
+  <button data-phase="prep" class="on">📋 Préparation</button>
+  <button data-phase="questions">❓ Manche Questions</button>
+  <button data-phase="mg">🃏 Mini-jeux</button>
+  <button data-phase="provoc">⚔️ Duel de provocation</button>
+  <button data-phase="duel">🏆 Duel final</button>
+  <button data-phase="star">⭐ Étoile mystère</button>
+  <button data-phase="settings">⚙️ Réglages</button>
+</div>
+
 <main>
-  <div class="card" style="text-align:center;">
-    <div class="row">
-      <button class="primary" id="btnJingle" style="font-size:1.05rem; padding:12px 22px;">🎵 Jingle</button>
-      <button id="btnBlack" style="font-size:1.05rem; padding:12px 22px;">⬛ Écran noir</button>
-    </div>
-    <div class="note">« 🎵 Jingle » envoie la vidéo « video.html » de ton site GitHub en plein écran sur la diffusion (le fichier doit être dans le même dossier que la page Diffusion). Reclique pour arrêter. « ⬛ Écran noir » masque tout ce qui est affiché sur l'écran de diffusion (question, duel, mini-jeu, étoile, profil…) ; reclique pour rallumer.</div>
+
+<!-- ================= PHASE 0 : PRÉPARATION ================= -->
+<section class="phase on" id="phase-prep">
+  <div class="phasehead">
+    <h1>📋 Préparation de la partie</h1>
+    <p>Saisis les joueuses, prépare tes questions en avance (collage en masse possible), et écris les questions des mini-jeux et des duels. Tout est envoyé automatiquement vers Firebase.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
   </div>
 
   <div class="card">
     <h2>👥 Joueuses &amp; erreurs</h2>
     <div id="adminPlayers"></div>
-    <div class="note">Clique sur 📷 (ou sur la photo) pour choisir une photo de profil : elle est redimensionnée puis envoyée sur l'écran, notamment pour les duels en mode affrontement. « ❌ Erreur » fait évoluer la joueuse : 1er clic → 🟠 orange (1 erreur), 2e clic → 🔴 rouge (2 erreurs, duel obligatoire), 3e clic → 💀 éliminée. « ✅ » remet au vert. « 🖼 Profil » affiche la photo et le nom de la joueuse en grand sur l'écran (reclique pour retirer). Les noms saisis se mettent à jour automatiquement dans les duels.</div>
+    <div class="note">📷 = choisir une photo (visible sur l'écran de diffusion). « ❌ Erreur » fait évoluer la joueuse : 1er clic → 🟠 1 erreur, 2e → 🔴 2 erreurs (duel obligatoire), 3e → 💀 éliminée. « ✅ » remet au vert. « 🖼 » affiche le profil en grand sur l'écran.</div>
   </div>
 
   <div class="card">
-    <h2>❓ Questions — avec « L'AUTRE »</h2>
+    <h2>📋 Import rapide des questions (copier/coller)</h2>
+    <textarea id="importZone" placeholder="Une question par ligne, au format :&#10;Question | Réponse (L'AUTRE) | Proposition 1 | Proposition 2&#10;&#10;Exemple :&#10;Quelle est la capitale du Japon ? | Tokyo&#10;Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnImport">➕ Importer ces questions</button>
+      <button id="btnExportQ">📤 Copier toutes mes questions</button>
+      <button id="btnExampleImport">✨ Exemple</button>
+    </div>
+    <label class="note" style="display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="importReplace" style="width:auto" />
+      Remplacer toutes les questions actuelles (sinon, ajout à la suite)
+    </label>
+    <div id="importStatus"></div>
+    <div class="list" id="importPreview"></div>
+    <div class="note">Séparateur : « | » (AltGr+6). Les propositions 1 et 2 sont facultatives : sans elles, seules « L'AUTRE » et la réponse cachée existent. « 📤 Copier » exporte toutes tes questions dans le même format.</div>
+  </div>
+</section>
+
+<!-- ================= PHASE 1 : MANCHE QUESTIONS ================= -->
+<section class="phase" id="phase-questions">
+  <div class="phasehead">
+    <h1>❓ Manche des questions — avec « L'AUTRE »</h1>
+    <p>Sélectionne une question dans la liste, envoie-la à l'écran, puis suis le déroulé en 4 étapes ci-dessous.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
+  </div>
+
+  <div class="card">
+    <h2>1️⃣ Sélectionner la question</h2>
+    <div class="list" id="qlist"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnPrevQ">◀︎ Précédente</button>
+      <button id="btnNextQ">Suivante ▶︎</button>
+      <button class="danger small" id="btnDelQ">🗑 Supprimer l'actuelle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2️⃣ Envoyer à l'écran</h2>
+    <div class="row">
+      <button class="primary" id="btnShowQ">📺 Afficher question</button>
+      <button class="primary" id="btnShowA">✅ Révéler réponse (classique)</button>
+    </div>
+    <div class="note">« Afficher question » montre la question + les propositions visibles + la tuile « L'AUTRE ». « Révéler réponse » sert seulement si tu joues la question en mode classique, sans « L'AUTRE ».</div>
+  </div>
+
+  <div class="card">
+    <h2>3️⃣ Déroulé « L'AUTRE » (en direct)</h2>
+    <div class="stepline">
+      <div class="step"><b>Étape A</b>Le joueur choisit : clique sur sa réponse ci-dessous.</div>
+      <div class="step"><b>Étape B</b>Clique « 🔓 Révéler L'AUTRE ».</div>
+      <div class="step"><b>Étape C</b>Clique « ✅ » ou « ✗ » pour valider.</div>
+      <div class="step"><b>Étape D</b>« ⟲ » remet à zéro pour la question suivante.</div>
+    </div>
+    <div class="qgrid">
+      <div><div id="tileP1" class="qtile">Réponse 1</div></div>
+      <div><div id="tileP2" class="qtile">Réponse 2</div></div>
+      <div><div id="tileAutre" class="qtile">L'AUTRE</div></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="small primary" id="btnAutreReveal">🔓 Révéler L'AUTRE</button>
+      <button class="small primary" id="btnAutreOk">✅ Bonne réponse</button>
+      <button class="small" id="btnAutreKo">✗ Mauvaise réponse</button>
+      <button class="small danger" id="btnAutreReset">⟲</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4️⃣ Modifier la question courante (ou en ajouter une)</h2>
     <input id="inpQ" placeholder="Question" />
     <input id="inpA" placeholder="Réponse (cachée derrière L'AUTRE)" style="margin-top:8px" />
     <div class="qgrid">
@@ -932,48 +1170,55 @@ render();
       <button class="primary" id="btnAddQ">➕ Ajouter</button>
       <button id="btnUpdateQ">💾 Modifier l'actuelle</button>
     </div>
-    <div class="qgrid">
-      <div><div id="tileP1" class="qtile">Réponse 1</div></div>
-      <div><div id="tileP2" class="qtile">Réponse 2</div></div>
-      <div><div id="tileAutre" class="qtile">Réponse 3 : L'AUTRE</div></div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button class="small primary" id="btnAutreReveal">🔓 Révéler L'AUTRE</button>
-      <button class="small primary" id="btnAutreOk">✅ Bonne réponse</button>
-      <button class="small" id="btnAutreKo">✗ Mauvaise réponse</button>
-      <button class="small danger" id="btnAutreReset">⟲</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="btnPrevQ">◀︎</button>
-      <button class="primary" id="btnShowQ">📺 Afficher question</button>
-      <button class="primary" id="btnShowA">✅ Révéler réponse</button>
-      <button id="btnNextQ">▶︎</button>
-      <button class="danger small" id="btnDelQ">🗑</button>
-    </div>
-    <div class="list" id="qlist"></div>
-    <div class="note">Renseigne 1 ou 2 réponses visibles ; la réponse (champ « Réponse ») reste cachée derrière la tuile « Réponse 3 : L'AUTRE ». Déroulé : 1) à l'écran s'affichent les réponses visibles + « L'AUTRE », 2) clique sur la tuile choisie par la joueuse, 3) « 🔓 Révéler L'AUTRE », 4) « ✅ » ou « ✗ » pour vérifier, 5) « ⟲ » remet à zéro. Le bouton « 📺 Afficher / 🙈 Masquer question » montre ou retire la question de l'écran.</div>
+    <div class="note">Pour ajouter beaucoup de questions d'un coup, utilise l'onglet « 📋 Préparation ».</div>
+  </div>
+</section>
+
+<!-- ================= PHASE 2 : MINI-JEUX ================= -->
+<section class="phase" id="phase-mg">
+  <div class="phasehead">
+    <h1>🃏 Mini-jeux « 10 réponses, une seule est fausse »</h1>
+    <p>Prépare jusqu'à 5 mini-jeux à l'avance, puis envoie celui de ton choix à l'écran et révèle les réponses une par une en direct.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
   </div>
 
-  <div class="card" id="mgCard">
-    <h2>🃏 Mini-jeux « 10 réponses, une seule est fausse »</h2>
+  <div class="card">
+    <h2>✏️ Écrire / modifier un mini-jeu</h2>
     <div class="row">
       <button class="primary" id="btnMgNew">➕ Nouveau mini-jeu</button>
       <button id="btnMgSave">💾 Sauvegarder</button>
     </div>
     <input id="inpMgTitle" placeholder="Titre (ex : « Choses que l'on trouve dans une cuisine »)" style="margin-top:10px" />
     <div style="margin-top:10px" id="mgEditor"></div>
-    <div class="row" style="margin-top:10px">
+    <div class="note">Coche « fausse » devant LA mauvaise réponse. Banque limitée à 5 mini-jeux.</div>
+  </div>
+
+  <div class="card">
+    <h2>📚 Banque de mini-jeux</h2>
+    <div class="list" id="mgBank"></div>
+  </div>
+
+  <div class="card">
+    <h2>📺 En direct (diffusion)</h2>
+    <div class="row">
       <button class="primary" id="btnMgShow">📺 Envoyer sur l'écran</button>
       <button id="btnMgHide">🙈 Retirer de l'écran</button>
     </div>
     <div class="row" style="margin-top:10px" id="mgReveal"></div>
-    <h2 style="margin-top:16px">📚 Banque de mini-jeux</h2>
-    <div class="list" id="mgBank"></div>
-    <div class="note">Banque limitée à 5 mini-jeux de 10 réponses. Coche « fausse » devant LA mauvaise réponse.</div>
+    <div class="note">Clique sur un numéro pour révéler la réponse correspondante : ✓ (correcte) ou ✗ (la fausse) s'affiche à l'écran. « ⟲ Masquer tout » remet à zéro.</div>
+  </div>
+</section>
+
+<!-- ================= PHASE 3 : DUEL DE PROVOCATION ================= -->
+<section class="phase" id="phase-provoc">
+  <div class="phasehead">
+    <h1>⚔️ Duel de provocation</h1>
+    <p>Deux joueuses s'affrontent : la challengeuse en danger provoque une adversaire. Enchaîne les questions du quiz, avec images et bonne réponse à révéler.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
   </div>
 
   <div class="card">
-    <h2>⚔️ Duel de provocation</h2>
+    <h2>🆚 Choisir les deux joueuses</h2>
     <div class="duelrow">
       <select id="selProvocChallenger"></select>
       <span style="color:var(--dim)">provoque</span>
@@ -987,38 +1232,63 @@ render();
       </div>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="primary" id="btnProvocStart">📺 Lancer le duel</button>
-      <button class="small danger" id="btnProvocShow">🙈 Retirer de l'écran</button>
+      <button class="primary" id="btnProvocStart">📺 Lancer le duel (affrontement)</button>
     </div>
-    <div class="note">Le duel s'affiche sur l'écran avec les photos des deux joueuses en mode affrontement, sans chrono : enchaîne simplement les questions du quiz.</div>
-
-    <h2 style="margin-top:20px">❓ Quiz du duel — 4 propositions avec images</h2>
-    <input id="inpProvocQ" placeholder="Question du duel de provocation" />
-    <div class="qgrid" id="provocOpts"></div>
     <div class="row" style="margin-top:10px">
-      <button class="primary" id="btnProvocQAdd">➕ Valider et nouvelle question</button>
+      <button class="small danger" id="btnProvocShow">🙈 Retirer le duel de l'écran</button>
     </div>
-    <div class="list" id="provocQList"></div>
-    <div class="row" style="margin-top:10px">
-      <button class="small primary" id="btnProvocQShow">📺 Afficher sur l'écran</button>
-      <button class="small primary" id="btnProvocQReveal">✅ Révéler la bonne réponse</button>
-      <button class="small" id="btnProvocQNext">▶︎ Suivante</button>
-    </div>
-    <div class="note">Pour chaque question : clique sur 📷 pour ajouter une image à chaque proposition, saisis le texte, coche la bonne réponse. « 📺 Afficher sur l'écran » envoie la question pendant le duel ; « ✅ Révéler » surligne la bonne réponse en vert ; « ▶︎ Suivante » passe à la question suivante.</div>
   </div>
 
   <div class="card">
-    <h2>🏆 Duel final — un chrono par finaliste</h2>
+    <h2>✏️ Écrire le quiz (4 propositions avec images)</h2>
+    <input id="inpProvocQ" placeholder="Question du duel de provocation" />
+    <div class="qgrid" id="provocOpts"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnProvocQAdd">➕ Valider et passer à la question suivante</button>
+    </div>
+    <div class="list" id="provocQList"></div>
+    <div class="note">📷 = ajouter une image à la proposition. Coche « bonne réponse » sur la bonne proposition.</div>
+  </div>
+
+  <div class="card">
+    <h2>📺 En direct (diffusion)</h2>
+    <div class="row">
+      <button class="small primary" id="btnProvocQShow">📺 Afficher sur l'écran</button>
+      <button class="small primary" id="btnProvocQReveal">✅ Révéler la bonne réponse</button>
+      <button class="small" id="btnProvocQNext">▶︎ Question suivante</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PHASE 4 : DUEL FINAL ================= -->
+<section class="phase" id="phase-duel">
+  <div class="phasehead">
+    <h1>🏆 Duel final — un chrono par finaliste</h1>
+    <p>Les deux finalistes s'affrontent en face à face. Chacun a son chrono : il ne tourne que pour le finaliste actif. Une bonne réponse → passe la main.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
+  </div>
+
+  <div class="card">
+    <h2>🆚 Choisir les finalistes</h2>
     <div class="duelrow">
       <select id="selRed"></select>
       <span style="color:var(--dim)">défie</span>
+      <div style="flex:0 0 auto;"><button class="small" id="btnDuelSwap">🔄 Inverser</button></div>
       <select id="selOpp"></select>
     </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnDuelStart">▶︎ Lancer le duel (reset des 2 chronos)</button>
+      <button class="small danger" id="btnDuelShow">📺 / 🙈 Écran</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⏱ Chronos</h2>
     <div style="display:flex; gap:12px; flex-wrap:wrap;">
       <div style="flex:1; min-width:140px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
         <div id="lblRed" style="text-align:center; font-weight:700; font-size:.85rem; color:var(--rouge); margin-bottom:4px;">Finaliste 1</div>
         <div id="clockRed" class="duelclock idle">0:45</div>
-        <button class="small" id="btnActiveRed" style="width:100%; margin-top:6px;">⏱ Chrono à lui</button>
+        <button class="small" id="btnActiveRed" style="width:100%; margin-top:6px;">⏱ Donner la main</button>
         <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
           <input id="inpDurRed" type="number" value="45" min="5" max="300" />
         </label>
@@ -1026,34 +1296,39 @@ render();
       <div style="flex:1; min-width:140px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px;">
         <div id="lblOpp" style="text-align:center; font-weight:700; font-size:.85rem; color:var(--or); margin-bottom:4px;">Finaliste 2</div>
         <div id="clockOpp" class="duelclock idle">0:45</div>
-        <button class="small" id="btnActiveOpp" style="width:100%; margin-top:6px;">⏱ Chrono à lui</button>
+        <button class="small" id="btnActiveOpp" style="width:100%; margin-top:6px;">⏱ Donner la main</button>
         <label class="note" style="display:flex; align-items:center; gap:6px;">Durée (s)
           <input id="inpDurOpp" type="number" value="45" min="5" max="300" />
         </label>
       </div>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="small" data-dur="15">15 s (actif)</button>
-      <button class="small" data-dur="30">30 s (actif)</button>
-      <button class="small" data-dur="45">45 s (actif)</button>
-      <button class="small" data-dur="60">60 s (actif)</button>
+      <button class="small" data-dur="15">15 s</button>
+      <button class="small" data-dur="30">30 s</button>
+      <button class="small" data-dur="45">45 s</button>
+      <button class="small" data-dur="60">60 s</button>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="small" id="btnDuelPass">✅ Bonne réponse → passer à l'autre</button>
-      <button class="small" id="btnDuelSwap">🔄 Inverser les finalistes</button>
-      <button class="small danger" id="btnDuelShow">📺 Écran</button>
+      <button class="small primary" id="btnDuelPass">✅ Bonne réponse → passer la main</button>
     </div>
-    <div class="timerbtns">
-      <button class="primary" id="btnDuelStart">▶︎ Lancer (reset des 2 chronos)</button>
-      <button id="btnDuelPause">⏸ Pause</button>
-      <button id="btnDuelReset">⟲ Reset</button>
+    <div class="row" style="margin-top:10px">
+      <button id="btnDuelPause">⏸ Pause / Reprendre</button>
+      <button id="btnDuelReset">⟲ Reset des chronos</button>
     </div>
     <div class="note" id="duelActiveNote">Chronos en pause.</div>
-    <div class="note">Sur l'écran, les deux finalistes s'affichent en face à face avec leurs photos. Le chrono ne tourne que pour le finaliste actif.</div>
+  </div>
+</section>
+
+<!-- ================= PHASE 5 : ÉTOILE MYSTÈRE ================= -->
+<section class="phase" id="phase-star">
+  <div class="phasehead">
+    <h1>⭐ Étoile mystère — finale</h1>
+    <p>Choisis une image : elle est découpée en grille et les cases disparaissent une à une. Les joueuses buzzent pour deviner l'image le plus tôt possible.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
   </div>
 
   <div class="card">
-    <h2>⭐ Étoile mystère — finale</h2>
+    <h2>🖼 Choisir l'image</h2>
     <div class="row">
       <label class="note" style="flex:1;">Image à deviner
         <input id="starFile" type="file" accept="image/*" />
@@ -1066,7 +1341,7 @@ render();
       <label class="note">Grille (par côté)
         <input id="starGridInp" type="number" min="2" max="30" value="10" />
       </label>
-      <label class="note">Durée (s)
+      <label class="note">Durée de la révélation (s)
         <input id="starDurInp" type="number" min="1" max="3600" value="60" />
       </label>
     </div>
@@ -1074,22 +1349,38 @@ render();
       <span id="starCounter">Choisis une image pour commencer.</span>
     </div>
     <div class="track"><div id="starProgress"></div></div>
-    <div class="row" style="margin-top:12px">
+  </div>
+
+  <div class="card">
+    <h2>📺 En direct (diffusion)</h2>
+    <div class="row">
       <button class="primary" id="btnStarPlay">▶︎ Lecture</button>
       <button id="btnStarPause">⏸ Pause</button>
       <button id="btnStarReset">⟲ Reset</button>
       <button id="btnStarReveal">⭐ Révéler tout</button>
       <button class="small danger" id="btnStarShow">📺 Écran</button>
     </div>
-    <div class="note">L'image est découpée en grille de cases ; pendant la lecture, les cases disparaissent une à une (ordre aléatoire) jusqu'à révéler l'image en entier sur l'écran. Idéal pour la manche finale : les joueuses buzzent pour deviner l'image le plus tôt possible.</div>
+  </div>
+</section>
+
+<!-- ================= PHASE 6 : RÉGLAGES ================= -->
+<section class="phase" id="phase-settings">
+  <div class="phasehead">
+    <h1>⚙️ Réglages &amp; dépannage</h1>
+    <p>Commandes générales et aide en cas de problème de connexion.</p>
+    <div class="minibar" title="Candidates : 1 clic = erreur (🟠 → 🔴 → 💀), double-clic = profil, ⟲ = remettre en jeu"></div>
   </div>
 
   <div class="card">
-    <h2>⚙️ Général</h2>
+    <h2>♻️ Général</h2>
     <div class="row">
-      <button class="danger" id="btnResetAll">♻️ Nouvelle partie</button>
+      <button class="danger" id="btnResetAll">♻️ Nouvelle partie (tout remettre à zéro)</button>
     </div>
-    <div class="note">En cas d'erreur « permission_denied », colle ces règles dans Firebase Console → Realtime Database → Règles :</div>
+  </div>
+
+  <div class="card">
+    <h2>🔧 En cas d'erreur « permission_denied »</h2>
+    <div class="note">Colle ces règles dans Firebase Console → Realtime Database → Règles :</div>
     <pre class="rules">{
   "rules": {
     "game": {
@@ -1099,6 +1390,8 @@ render();
   }
 }</pre>
   </div>
+</section>
+
 </main>
 
 </body>
