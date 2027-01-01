@@ -257,7 +257,9 @@ function render(s){
   };
   if(q.p1) mkTile(q.p1, 0);
   if(q.p2) mkTile(q.p2, 1);
-  mkTile(s.qAutreRevealed ? (q.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
+  // Révélation de L'AUTRE : on affiche la proposition 3 (p3), avec la réponse vraie en secours
+  // si la question n'a pas de proposition 3 enregistrée.
+  mkTile(s.qAutreRevealed ? (q.p3 || q.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
 
   document.getElementById('mgzone').classList.toggle('hidden', !s.mgActive);
   document.getElementById('pjMgTitle').textContent = s.mgTitle || '10 réponses… une seule est fausse !';
