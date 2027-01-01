@@ -202,9 +202,9 @@ function defaultState(){
       {name:'Joueur 4', color:'vert', photo:''},
     ],
     questions: [
-      {q:'Quelle est la capitale de l\'Australie ?', a:'Canberra', p1:'', p2:''},
-      {q:'Combien de côtés a un hexagone ?', a:'6', p1:'', p2:''},
-      {q:'Quel gaz respirons-nous principalement ?', a:'Le dioxygène (oxygène)', p1:'', p2:''},
+      {q:'Quelle est la capitale de l\'Australie ?', a:'Canberra', p1:'', p2:'', p3:''},
+      {q:'Combien de côtés a un hexagone ?', a:'6', p1:'', p2:'', p3:''},
+      {q:'Quel gaz respirons-nous principalement ?', a:'Le dioxygène (oxygène)', p1:'', p2:'', p3:''},
     ],
     qIndex: 0, showQ: true, showA: false,
     qSelected: -1, qAutreRevealed: false, qAutreVerdict: null,
@@ -243,7 +243,7 @@ function normalize(s){
   let questions = toArr(s.questions);
   out.questions = (questions && questions.length ? questions : d.questions).map(q => ({
     q: (q && q.q) || '', a: (q && q.a) || '',
-    p1: (q && q.p1) || '', p2: (q && q.p2) || ''
+    p1: (q && q.p1) || '', p2: (q && q.p2) || '', p3: (q && q.p3) || ''
   }));
   out.qIndex = Math.min(Math.max(0, +out.qIndex || 0), Math.max(0, out.questions.length - 1));
   out.qSelected = [-1,0,1,2].includes(+out.qSelected) ? +out.qSelected : -1;
@@ -455,7 +455,7 @@ function renderQuestions(){
   state.questions.forEach((q,i)=>{
     const d = document.createElement('div');
     d.className = 'item' + (i===state.qIndex ? ' cur' : '');
-    const nbP = [q.p1,q.p2].filter(x=>x).length;
+    const nbP = [q.p1,q.p2,q.p3].filter(x=>x).length;
     d.innerHTML = `<span class="num">${i+1}.</span><span>${esc(q.q)}${nbP ? ' <small style="color:var(--dim)">(' + nbP + ' prop. + L\'AUTRE)</small>' : ''}</span>
       <button class="small" data-qup="${i}" title="Monter">▲</button>
       <button class="small" data-qdel="${i}" title="Supprimer">🗑</button>`;
@@ -486,9 +486,10 @@ function renderQuestions(){
 
   const cur = state.questions[state.qIndex] || {};
   const iq = document.getElementById('inpQ'), ia = document.getElementById('inpA'),
-        ip1 = document.getElementById('inpP1'), ip2 = document.getElementById('inpP2');
-  if(cur && document.activeElement!==iq && document.activeElement!==ia && document.activeElement!==ip1 && document.activeElement!==ip2){
-    iq.value = cur.q || ''; ia.value = cur.a || ''; ip1.value = cur.p1 || ''; ip2.value = cur.p2 || '';
+        ip1 = document.getElementById('inpP1'), ip2 = document.getElementById('inpP2'),
+        ip3 = document.getElementById('inpP3');
+  if(cur && document.activeElement!==iq && document.activeElement!==ia && document.activeElement!==ip1 && document.activeElement!==ip2 && document.activeElement!==ip3){
+    iq.value = cur.q || ''; ia.value = cur.a || ''; ip1.value = cur.p1 || ''; ip2.value = cur.p2 || ''; ip3.value = cur.p3 || '';
   }
   const t1 = document.getElementById('tileP1'), t2 = document.getElementById('tileP2'), tA = document.getElementById('tileAutre');
   const setTile = (el, text, idx) => {
@@ -505,7 +506,7 @@ function renderQuestions(){
   };
   setTile(t1, cur.p1 || 'Réponse 1', 0);
   setTile(t2, cur.p2 || 'Réponse 2', 1);
-  setTile(tA, state.qAutreRevealed ? (cur.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
+  setTile(tA, state.qAutreRevealed ? (cur.p3 || cur.a || 'L\'AUTRE') : 'L\'AUTRE', 2);
   const btnR = document.getElementById('btnAutreReveal');
   const btnOk = document.getElementById('btnAutreOk'), btnKo = document.getElementById('btnAutreKo');
   if(btnR){
@@ -746,9 +747,9 @@ function parseImport(text){
     .filter(l => l.length > 0)
     .map(line => {
       const parts = line.split('|').map(p => p.trim());
-      const q = parts[0] || '', a = parts[1] || '', p1 = parts[2] || '', p2 = parts[3] || '';
+      const q = parts[0] || '', a = parts[1] || '', p1 = parts[2] || '', p2 = parts[3] || '', p3 = parts[4] || '';
       const ok = q.length > 0 && a.length > 0;
-      return {q, a, p1, p2, ok};
+      return {q, a, p1, p2, p3, ok};
     });
 }
 function renderImportPreview(){
@@ -763,7 +764,7 @@ function renderImportPreview(){
   parsed.forEach((p,i)=>{
     const d = document.createElement('div');
     d.className = 'item ' + (p.ok ? 'impok' : 'imperr');
-    d.innerHTML = `<span class="num">${i+1}.</span><span>${p.ok ? esc(p.q + ' → ' + p.a + (p.p1 ? ' [P1 : ' + p.p1 + (p.p2 ? ' | P2 : ' + p.p2 : '') + ']' : '')) : '⚠️ Ligne invalide : « Question | Réponse » minimum'}</span>`;
+    d.innerHTML = `<span class="num">${i+1}.</span><span>${p.ok ? esc(p.q + ' → ' + p.a + (p.p1 ? ' [P1 : ' + p.p1 + (p.p2 ? ' | P2 : ' + p.p2 : '') + (p.p3 ? ' | P3 (L\'AUTRE) : ' + p.p3 : '') + ']' : '')) : '⚠️ Ligne invalide : « Question | Réponse » minimum'}</span>`;
     box.appendChild(d);
   });
 }
@@ -774,10 +775,10 @@ document.getElementById('btnImport').onclick = ()=>{
   const replace = document.getElementById('importReplace').checked;
   if(replace && !confirm('Remplacer TOUTES les questions actuelles par ces ' + parsed.length + ' question(s) ?')) return;
   if(replace){
-    state.questions = parsed.map(p => ({q:p.q, a:p.a, p1:p.p1, p2:p.p2}));
+    state.questions = parsed.map(p => ({q:p.q, a:p.a, p1:p.p1, p2:p.p2, p3:p.p3}));
     state.qIndex = 0;
   } else {
-    parsed.forEach(p => state.questions.push({q:p.q, a:p.a, p1:p.p1, p2:p.p2}));
+    parsed.forEach(p => state.questions.push({q:p.q, a:p.a, p1:p.p1, p2:p.p2, p3:p.p3}));
     state.qIndex = state.questions.length - parsed.length;
   }
   document.getElementById('importZone').value = '';
@@ -786,7 +787,7 @@ document.getElementById('btnImport').onclick = ()=>{
   alert(parsed.length + ' question(s) importée(s) ✅');
 };
 document.getElementById('btnExportQ').onclick = ()=>{
-  const lines = state.questions.map(q => [q.q, q.a, q.p1, q.p2].filter(x => x !== undefined && x !== null).join(' | '));
+  const lines = state.questions.map(q => [q.q, q.a, q.p1, q.p2, q.p3].filter(x => x !== undefined && x !== null).join(' | '));
   const zone = document.getElementById('importZone');
   zone.value = lines.join('\n');
   renderImportPreview();
@@ -798,7 +799,7 @@ document.getElementById('btnExampleImport').onclick = ()=>{
   document.getElementById('importZone').value =
     'Quelle est la capitale du Japon ? | Tokyo\n' +
     'Combien de joueurs dans une équipe de foot ? | 11\n' +
-    'Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec';
+    'Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec | Un compositeur autrichien';
   renderImportPreview();
 };
 
@@ -811,7 +812,7 @@ function resetQScreen(){
 document.getElementById('btnAddQ').onclick = ()=>{
   const q = document.getElementById('inpQ').value.trim(), a = document.getElementById('inpA').value.trim();
   if(!q) return alert('Écris une question.');
-  state.questions.push({q, a, p1: document.getElementById('inpP1').value.trim(), p2: document.getElementById('inpP2').value.trim()});
+  state.questions.push({q, a, p1: document.getElementById('inpP1').value.trim(), p2: document.getElementById('inpP2').value.trim(), p3: document.getElementById('inpP3').value.trim()});
   state.qIndex = state.questions.length-1; push(); renderQuestions();
 };
 document.getElementById('btnUpdateQ').onclick = ()=>{
@@ -820,6 +821,7 @@ document.getElementById('btnUpdateQ').onclick = ()=>{
   cur.a  = document.getElementById('inpA').value;
   cur.p1 = document.getElementById('inpP1').value;
   cur.p2 = document.getElementById('inpP2').value;
+  cur.p3 = document.getElementById('inpP3').value;
   push(); renderQuestions();
 };
 document.getElementById('btnPrevQ').onclick = ()=>{
@@ -1094,7 +1096,7 @@ showPhase(savedPhase);
 
   <div class="card">
     <h2>📋 Import rapide des questions (copier/coller)</h2>
-    <textarea id="importZone" placeholder="Une question par ligne, au format :&#10;Question | Réponse (L'AUTRE) | Proposition 1 | Proposition 2&#10;&#10;Exemple :&#10;Quelle est la capitale du Japon ? | Tokyo&#10;Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec"></textarea>
+    <textarea id="importZone" placeholder="Une question par ligne, au format :&#10;Question | Réponse (L'AUTRE) | Proposition 1 | Proposition 2 | Proposition 3 (cachée en L'AUTRE)&#10;&#10;Exemple :&#10;Quelle est la capitale du Japon ? | Tokyo&#10;Qui a peint la Joconde ? | Léonard de Vinci | Un peintre italien | Un sculpteur grec | Un compositeur autrichien"></textarea>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="btnImport">➕ Importer ces questions</button>
       <button id="btnExportQ">📤 Copier toutes mes questions</button>
@@ -1106,7 +1108,7 @@ showPhase(savedPhase);
     </label>
     <div id="importStatus"></div>
     <div class="list" id="importPreview"></div>
-    <div class="note">Séparateur : « | » (AltGr+6). Les propositions 1 et 2 sont facultatives : sans elles, seules « L'AUTRE » et la réponse cachée existent. « 📤 Copier » exporte toutes tes questions dans le même format.</div>
+    <div class="note">Séparateur : « | » (AltGr+6). Les propositions 1, 2 et 3 sont facultatives : sans elles, seules « L'AUTRE » et la réponse cachée existent. La proposition 3 est affichée à l'écran comme « L'AUTRE » jusqu'à sa révélation. « 📤 Copier » exporte toutes tes questions dans le même format.</div>
   </div>
 </section>
 
@@ -1163,8 +1165,9 @@ showPhase(savedPhase);
     <input id="inpQ" placeholder="Question" />
     <input id="inpA" placeholder="Réponse (cachée derrière L'AUTRE)" style="margin-top:8px" />
     <div class="qgrid">
-      <div><input id="inpP1" placeholder="Réponse 1 (visible)" /></div>
-      <div><input id="inpP2" placeholder="Réponse 2 (visible, optionnelle)" /></div>
+      <div><input id="inpP1" placeholder="Proposition 1 (visible)" /></div>
+      <div><input id="inpP2" placeholder="Proposition 2 (visible, optionnelle)" /></div>
+      <div><input id="inpP3" placeholder="Proposition 3 (cachée en L'AUTRE)" /></div>
     </div>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="btnAddQ">➕ Ajouter</button>
